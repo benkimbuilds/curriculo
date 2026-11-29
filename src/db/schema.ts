@@ -657,22 +657,24 @@ export const moderationActions = pgTable("moderation_actions", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const interventionNotes = pgTable("intervention_notes", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  cohortId: uuid("cohort_id")
-    .notNull()
-    .references(() => cohorts.id, { onDelete: "cascade" }),
-  studentUserId: uuid("student_user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  authorUserId: uuid("author_user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "restrict" }),
-  note: text("note").notNull(),
-  followUpAt: timestamp("follow_up_at", { withTimezone: true }),
-  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-  ...timestamps,
-});
+export const interventionNotes = pgTable(
+  "intervention_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    cohortId: uuid("cohort_id").references(() => cohorts.id, { onDelete: "cascade" }),
+    studentUserId: uuid("student_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    note: text("note").notNull(),
+    followUpAt: timestamp("follow_up_at", { withTimezone: true }),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index("intervention_notes_student_idx").on(table.studentUserId, table.createdAt)],
+);
 
 export const featureFlags = pgTable("feature_flags", {
   key: varchar("key", { length: 100 }).primaryKey(),
