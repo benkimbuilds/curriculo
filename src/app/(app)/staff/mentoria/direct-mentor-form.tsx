@@ -1,84 +1,105 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { useFormStatus } from "react-dom";
+import { UserPlus } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { Avatar } from "@/components/ui";
 import { assignDirectMentorAction, type MentoringActionState } from "@/modules/mentoring/actions";
 
-type Student = { id: string; name: string; email: string };
-type Mentor = { id: string; name: string; email: string };
+export type MentorChoice = {
+  id: string;
+  name: string;
+  email: string;
+  activeMentees: number;
+};
+
 const initialState: MentoringActionState = { status: "idle", message: "" };
 
-function AssignButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button className="button button--primary" disabled={pending} type="submit">
-      {pending ? "Asignando…" : "Asignar"}
-    </button>
+export function UnmentoredAssignControls({
+  studentId,
+  studentName,
+  mentors,
+  canClaimSelf,
+}: {
+  studentId: string;
+  studentName: string;
+  mentors: MentorChoice[];
+  canClaimSelf: boolean;
+}) {
+  const [selectedMentorId, setSelectedMentorId] = useState("");
+  const [assignState, assignAction, assignPending] = useActionState(
+    assignDirectMentorAction,
+    initialState,
   );
-}
-
-function AssignRow({ student, mentors }: { student: Student; mentors: Mentor[] }) {
-  const [state, formAction] = useActionState(assignDirectMentorAction, initialState);
+  const [claimState, claimAction, claimPending] = useActionState(
+    assignDirectMentorAction,
+    initialState,
+  );
 
   useEffect(() => {
-    if (state.status === "error") toast.error(state.message);
-    if (state.status === "success") toast.success(state.message);
-  }, [state]);
+    if (assignState.status === "error") toast.error(assignState.message);
+    if (assignState.status === "success") toast.success(assignState.message);
+  }, [assignState]);
 
-  return (
-    <form action={formAction} className="mentoring-table__row">
-      <div className="person-cell">
-        <Avatar color="yellow" name={student.name} size="sm" />
-        <span>
-          <strong>{student.name}</strong>
-          <small>{student.email}</small>
-        </span>
-      </div>
-      <span>Autodidacta</span>
-      <input name="studentUserId" type="hidden" value={student.id} />
-      <label className="mentoring-table__mentor">
-        <span className="sr-only">Mentor para {student.name}</span>
-        <select defaultValue="" name="mentorUserId" required>
-          <option disabled value="">
-            Selecciona mentor
-          </option>
-          {mentors.map((mentor) => (
-            <option key={mentor.id} value={mentor.id}>
-              {mentor.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <AssignButton />
-    </form>
-  );
-}
+  useEffect(() => {
+    if (claimState.status === "error") toast.error(claimState.message);
+    if (claimState.status === "success") toast.success(claimState.message);
+  }, [claimState]);
 
-export function MentoringAssignmentTable({
-  students,
-  mentors,
-}: {
-  students: Student[];
-  mentors: Mentor[];
-}) {
+  const busy = assignPending || claimPending;
+
   if (!mentors.length) {
-    return <p className="form-hint">No hay mentores con rol de instructor disponibles para asignar.</p>;
+    return <small className="mentoring-empty-hint">Sin mentores disponibles</small>;
   }
 
   return (
-    <div className="mentoring-table">
-      <div className="mentoring-table__head">
-        <span>Estudiante</span>
-        <span>Modalidad</span>
-        <span>Mentor</span>
-        <span />
-      </div>
-      {students.map((student) => (
-        <AssignRow key={student.id} mentors={mentors} student={student} />
-      ))}
+    <div className="mentoring-assign-controls">
+      {canClaimSelf ? (
+        <form action={claimAction}>
+          <input name="studentUserId" type="hidden" value={studentId} />
+          <input name="mentorUserId" type="hidden" value="self" />
+          <button
+            className="button button--secondary mentoring-assign-controls__claim"
+            disabled={busy}
+            title={`Asignarte como mentor de ${studentName}`}
+            type="submit"
+          >
+            <UserPlus aria-hidden="true" size={14} />
+            {claimPending ? "Tomando…" : "Tomar"}
+          </button>
+        </form>
+      ) : null}
+
+      <form action={assignAction} className="mentoring-assign-controls__form">
+        <input name="studentUserId" type="hidden" value={studentId} />
+        <label className="mentoring-assign-controls__select">
+          <span className="sr-only">Mentor para {studentName}</span>
+          <select
+            disabled={busy}
+            name="mentorUserId"
+            onChange={(event) => setSelectedMentorId(event.target.value)}
+            required
+            value={selectedMentorId}
+          >
+            <option disabled value="">
+              Elegir mentor…
+            </option>
+            {mentors.map((mentor) => (
+              <option key={mentor.id} value={mentor.id}>
+                {mentor.name} · {mentor.activeMentees}{" "}
+                {mentor.activeMentees === 1 ? "activo" : "activos"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="button button--primary mentoring-assign-controls__submit"
+          disabled={busy || !selectedMentorId}
+          type="submit"
+        >
+          {assignPending ? "Asignando…" : "Asignar"}
+        </button>
+      </form>
     </div>
   );
 }
