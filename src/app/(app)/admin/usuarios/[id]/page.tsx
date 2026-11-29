@@ -1,14 +1,17 @@
 import { and, count, desc, eq, gt } from "drizzle-orm";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { BackLink } from "@/components/back-link";
+import { ArrowRight } from "@/components/icons";
 import { Avatar, StatusPill } from "@/components/ui";
 import { db } from "@/db";
 import { enrollments, roleAssignments, session as authSession, submissions, user } from "@/db/schema";
 import { getCurrentSession } from "@/modules/auth/session";
 import { requirePermission } from "@/modules/authorization/service";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
+import { getUserMentoringSummary } from "@/modules/mentoring/service";
 import { UserRoleManager } from "../user-role-manager";
 import { UserSecurityActions } from "../user-security-actions";
 
@@ -33,7 +36,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
   await requirePermission(session.user.id, organizationId, "role:manage");
 
   const now = new Date();
-  const [accountRows, roles, learning, projects, sessionCountRows] = await Promise.all([
+  const [accountRows, roles, learning, projects, sessionCountRows, mentoringSummary] = await Promise.all([
     db
       .select({
         id: user.id,
@@ -77,6 +80,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
       .select({ value: count() })
       .from(authSession)
       .where(and(eq(authSession.userId, id), gt(authSession.expiresAt, now))),
+    getUserMentoringSummary(organizationId, id),
   ]);
 
   const account = accountRows[0];
@@ -139,6 +143,74 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
       <div className="admin-user-workspace">
         <div className="admin-user-column">
           <UserRoleManager roles={roles.map(({ role }) => role)} userId={account.id} />
+
+          <section className="admin-user-card">
+            <div className="admin-user-card__head">
+              <div>
+                <p className="eyebrow">Acompañamiento</p>
+                <h2>Mentoría</h2>
+              </div>
+              <Link
+                className="text-link"
+                href={
+                  roles.some(({ role }) => role === "instructor")
+                    ? `/staff/mentoria?vista=asignaciones&mentor=${account.id}`
+                    : mentoringSummary.activeMentors.length
+                      ? `/staff/mentoria/estudiantes/${account.id}`
+                      : "/staff/mentoria?vista=sin-mentor"
+                }
+              >
+                Abrir mentoría <ArrowRight />
+              </Link>
+            </div>
+
+            {mentoringSummary.activeMentors.length || mentoringSummary.activeMentees.length ? (
+              <div className="admin-user-detail__enrollments">
+                {mentoringSummary.activeMentors.map((mentor) => (
+                  <div key={mentor.assignmentId}>
+                    <div>
+                      <strong>Mentor: {mentor.mentorName}</strong>
+                      <small>
+                        {mentor.cohortName ?? "Autodidacta"} · desde{" "}
+                        {new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(
+                          mentor.assignedAt,
+                        )}
+                      </small>
+                    </div>
+                    <Link className="text-link" href={`/staff/mentoria/estudiantes/${account.id}`}>
+                      Seguimiento <ArrowRight />
+                    </Link>
+                  </div>
+                ))}
+
+                {mentoringSummary.activeMentees.slice(0, 5).map((mentee) => (
+                  <div key={mentee.assignmentId}>
+                    <div>
+                      <strong>Mentee: {mentee.studentName}</strong>
+                      <small>
+                        {mentee.cohortName ?? "Autodidacta"} · {mentee.studentEmail}
+                      </small>
+                    </div>
+                    <Link className="text-link" href={`/staff/mentoria/estudiantes/${mentee.studentId}`}>
+                      Expediente <ArrowRight />
+                    </Link>
+                  </div>
+                ))}
+
+                {mentoringSummary.activeMentees.length > 5 ? (
+                  <p className="admin-user-detail__empty">
+                    Y {mentoringSummary.activeMentees.length - 5} mentees activos más.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="admin-user-detail__empty">
+                {roles.some(({ role }) => role === "instructor")
+                  ? "Este mentor aún no tiene estudiantes asignados."
+                  : "Esta cuenta no tiene un mentor directo asignado."}
+              </p>
+            )}
+          </section>
 
           <section className="admin-user-card">
             <div className="admin-user-card__head">

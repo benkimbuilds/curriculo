@@ -1,13 +1,20 @@
 import Link from "next/link";
+import { Mail } from "lucide-react";
 
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { ArrowRight, BookOpen, Check, Clock, GitBranch } from "@/components/icons";
-import { ProgressBar, StatusPill } from "@/components/ui";
+import { Avatar, ProgressBar, StatusPill } from "@/components/ui";
 import { formatInvestedTime, getStudentActivitySummary } from "@/app/(app)/programa/student-activity";
 import { getStudentProgressSummary, isLessonComplete, isProjectComplete, loadStudentContext } from "@/app/(app)/programa/student-data";
+import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
+import { listDirectMentors } from "@/modules/mentoring/service";
 
 export default async function DashboardPage() {
-  const context = await loadStudentContext("/dashboard");
+  const [context, organizationId] = await Promise.all([
+    loadStudentContext("/dashboard"),
+    resolveDefaultOrganizationId(),
+  ]);
+  const directMentors = await listDirectMentors(organizationId, context.user.id);
   const summary = getStudentProgressSummary(context);
   const activity = getStudentActivitySummary(context, { weeks: 20 });
   const currentWeek = summary.currentWeek ?? context.weeks[0];
@@ -152,6 +159,32 @@ export default async function DashboardPage() {
                 </small>
               </article>
             </div>
+
+            {directMentors.length ? (
+              <section className="panel dashboard-mentor-card">
+                <p className="eyebrow">Acompañamiento</p>
+                <h2>{directMentors.length === 1 ? "Tu mentor" : "Tus mentores"}</h2>
+                <div className="dashboard-mentor-list">
+                  {directMentors.map((mentor) => (
+                    <div className="dashboard-mentor-row" key={mentor.id}>
+                      <Avatar color="green" name={mentor.name} size="sm" />
+                      <div className="dashboard-mentor-row__meta">
+                        <strong>{mentor.name}</strong>
+                        <small>{mentor.email}</small>
+                      </div>
+                      <a
+                        aria-label={`Escribir a ${mentor.name}`}
+                        className="button button--ghost dashboard-mentor-row__cta"
+                        href={`mailto:${mentor.email}`}
+                      >
+                        <Mail aria-hidden="true" size={14} />
+                        Contactar
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </aside>
         </div>
 
