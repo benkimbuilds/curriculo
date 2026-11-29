@@ -348,7 +348,7 @@ export class DrizzleInterventionNoteRepository implements InterventionNoteReposi
       const decoded = decodeNote(row.note);
       return {
         id: row.id,
-        cohortId: row.cohortId,
+        cohortId: row.cohortId ?? cohortId,
         learnerId: row.studentUserId,
         authorId: row.authorUserId,
         category: decoded.category,

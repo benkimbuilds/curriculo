@@ -1,0 +1,2 @@
+ALTER TABLE "intervention_notes" ALTER COLUMN "cohort_id" DROP NOT NULL;--> statement-breakpoint
+CREATE INDEX "intervention_notes_student_idx" ON "intervention_notes" USING btree ("student_user_id","created_at");
