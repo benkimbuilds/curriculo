@@ -24,6 +24,7 @@ import {
   type MentoringHubView,
   type MentoringModeFilter,
 } from "@/modules/mentoring/service";
+import { AuthorizationDeniedError } from "@/shared/errors";
 import { AssignmentQuickActions } from "./assignment-quick-actions";
 import { UnmentoredAssignControls, type MentorChoice } from "./direct-mentor-form";
 
@@ -148,17 +149,25 @@ export default async function MentoringPage({
   const parsedPage = Number.parseInt(query.pagina ?? "1", 10);
   const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-  const data = await loadMentoringHubData({
-    organizationId,
-    actorUserId: session.user.id,
-    view: parseView(query.vista),
-    search: query.buscar,
-    health: parseHealth(query.estado),
-    mode: parseMode(query.modalidad),
-    mentorId: query.mentor,
-    page: currentPage,
-    pageSize: PAGE_SIZE,
-  });
+  let data: Awaited<ReturnType<typeof loadMentoringHubData>>;
+  try {
+    data = await loadMentoringHubData({
+      organizationId,
+      actorUserId: session.user.id,
+      view: parseView(query.vista),
+      search: query.buscar,
+      health: parseHealth(query.estado),
+      mode: parseMode(query.modalidad),
+      mentorId: query.mentor,
+      page: currentPage,
+      pageSize: PAGE_SIZE,
+    });
+  } catch (error) {
+    if (error instanceof AuthorizationDeniedError) {
+      redirect("/dashboard");
+    }
+    throw error;
+  }
 
   const mentorChoices: MentorChoice[] = data.workloads.map((mentor) => ({
     id: mentor.id,
