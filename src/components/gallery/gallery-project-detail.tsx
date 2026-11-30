@@ -184,6 +184,15 @@ export function GalleryProjectDetailView({
                     <option value="other_safety_concern">Otro riesgo de seguridad</option>
                   </select>
                 </label>
+                <label>
+                  Detalles (opcional)
+                  <textarea
+                    maxLength={500}
+                    name="details"
+                    placeholder="Agrega contexto para el equipo de moderación…"
+                    rows={2}
+                  />
+                </label>
                 <button className="button button--ghost" type="submit">
                   Enviar reporte
                 </button>
