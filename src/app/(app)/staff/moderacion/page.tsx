@@ -68,6 +68,7 @@ function buildModerationHref(params: {
   estado?: ModerationQueueStatusFilter;
   motivo?: string;
   pagina?: number;
+  revisar?: "mas-antiguo";
 }): string {
   const qs = new URLSearchParams();
   qs.set("vista", params.vista);
@@ -76,6 +77,7 @@ function buildModerationHref(params: {
   if (params.estado && params.estado !== "all") qs.set("estado", params.estado);
   if (params.motivo && params.motivo !== "all") qs.set("motivo", params.motivo);
   if (params.pagina && params.pagina > 1) qs.set("pagina", String(params.pagina));
+  if (params.revisar) qs.set("revisar", params.revisar);
   return `/staff/moderacion?${qs.toString()}`;
 }
 
@@ -89,6 +91,7 @@ export default async function ModerationPage({
     estado?: string;
     motivo?: string;
     pagina?: string;
+    revisar?: string;
   }>;
 }) {
   const session = await getCurrentSession();
@@ -128,14 +131,20 @@ export default async function ModerationPage({
           title: `${kpis.highSeverityCount} reporte${kpis.highSeverityCount === 1 ? "" : "s"} de prioridad alta`,
           body: "Datos personales, acoso o discriminación esperando revisión.",
           cta: "Revisar cola",
-          href: buildModerationHref({ vista: "cola", estado: "open" }),
+          // The high-priority count includes cases already in review, so this
+          // link must not filter by status or those cases disappear.
+          href: buildModerationHref({ vista: "cola", revisar: "mas-antiguo" }),
         }
       : kpis.openCount > 0
         ? {
             title: `${kpis.openCount} caso${kpis.openCount === 1 ? "" : "s"} sin asignar`,
             body: "Toma un caso para revisarlo y registrar una decisión.",
             cta: "Ver abiertos",
-            href: buildModerationHref({ vista: "cola", estado: "open" }),
+            href: buildModerationHref({
+              vista: "cola",
+              estado: "open",
+              revisar: "mas-antiguo",
+            }),
           }
         : null;
 
@@ -217,7 +226,7 @@ export default async function ModerationPage({
 
           <article className="admin-kpi">
             <div className="admin-kpi__top">
-              <span className="admin-kpi__label">Casos cerrados (30 d)</span>
+              <span className="admin-kpi__label">Cerrados (30 d)</span>
               <span aria-hidden="true" className="admin-kpi__icon admin-kpi__icon--good">
                 <CheckCircle2 strokeWidth={1.8} />
               </span>
@@ -325,7 +334,10 @@ export default async function ModerationPage({
         {activeView === "cola" ? (
           data.queue.items.length ? (
             <>
-              <ModerationQueueTable cases={data.queue.items} />
+              <ModerationQueueTable
+                autoOpenOldest={query.revisar === "mas-antiguo"}
+                cases={data.queue.items}
+              />
 
               <TablePagination
                 basePath="/staff/moderacion"
