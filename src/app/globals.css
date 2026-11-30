@@ -3716,24 +3716,36 @@ label.filter-controls__search input {
 
 .staff-attention {
   align-items: center;
-  background: #fbf6ea;
-  border: 1px solid #e4d4a8;
-  border-radius: 16px;
+  background: white;
+  border: 0;
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgb(15 48 40 / 5%);
   display: grid;
   gap: 16px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   margin-bottom: 20px;
-  padding: 18px 20px;
+  padding: 16px 18px;
 }
 .staff-attention__icon {
   align-items: center;
-  background: #f3e6c0;
-  border-radius: 999px;
-  color: #6a5318;
+  background: #fbf1dc;
+  border-radius: 12px;
+  color: #8a5610;
   display: inline-flex;
-  height: 40px;
+  height: 36px;
   justify-content: center;
-  width: 40px;
+  position: relative;
+  width: 36px;
+}
+.staff-attention__dot {
+  background: #c98a1b;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  height: 10px;
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  width: 10px;
 }
 .staff-attention strong {
   display: block;

@@ -196,23 +196,23 @@ export default async function MentoringPage({
   const attentionBanner =
     primaryPendingReviews > 0
       ? {
-          title: `${primaryPendingReviews} entrega${primaryPendingReviews === 1 ? "" : "s"} esperando revisión`,
-          body: "Hay proyectos enviados por mentees que requieren tu criterio para avanzar.",
-          cta: "Revisar entregas",
+          title: `${primaryPendingReviews} entrega${primaryPendingReviews === 1 ? "" : "s"} por revisar`,
+          body: "Proyectos enviados por tus mentees.",
+          cta: "Revisar",
           href: `/staff/mentoria?vista=${canManageAll && kpis.myPendingReviewCount === 0 ? "asignaciones" : "mis-mentees"}&estado=review`,
         }
       : primaryAttention > 0
         ? {
-            title: `${primaryAttention} mentee${primaryAttention === 1 ? "" : "s"} requieren seguimiento`,
-            body: "Se detectó inactividad mayor a 7 días, evaluaciones pendientes o seguimientos vencidos.",
+            title: `${primaryAttention} mentee${primaryAttention === 1 ? "" : "s"} necesita${primaryAttention === 1 ? "" : "n"} seguimiento`,
+            body: "Inactivos más de 7 días o con seguimiento vencido.",
             cta: "Ver casos",
             href: `/staff/mentoria?vista=${canManageAll && kpis.myAttentionCount === 0 ? "asignaciones" : "mis-mentees"}&estado=attention`,
           }
         : kpis.unmentoredCount > 0
           ? {
-              title: `${kpis.unmentoredCount} estudiante${kpis.unmentoredCount === 1 ? "" : "s"} autodidacta${kpis.unmentoredCount === 1 ? "" : "s"} sin mentor`,
-              body: "Asigna acompañamiento individual para que reciban revisión y seguimiento desde sus primeras semanas.",
-              cta: "Asignar ahora",
+              title: `${kpis.unmentoredCount} autodidacta${kpis.unmentoredCount === 1 ? "" : "s"} sin mentor`,
+              body: "Asigna a alguien para que reciban guía.",
+              cta: "Asignar",
               href: "/staff/mentoria?vista=sin-mentor",
             }
           : null;
@@ -362,7 +362,14 @@ export default async function MentoringPage({
         {attentionBanner ? (
           <aside className="staff-attention">
             <span aria-hidden="true" className="staff-attention__icon">
-              {primaryPendingReviews > 0 ? <ClipboardCheck size={18} strokeWidth={1.8} /> : <Warning />}
+              {primaryPendingReviews > 0 ? (
+                <ClipboardCheck size={17} strokeWidth={1.8} />
+              ) : attentionBanner.href.includes("sin-mentor") ? (
+                <Users size={17} strokeWidth={1.8} />
+              ) : (
+                <Warning />
+              )}
+              <span className="staff-attention__dot" />
             </span>
             <div>
               <strong>{attentionBanner.title}</strong>
