@@ -141,6 +141,8 @@ export async function reportGalleryEntryAction(
   if (typeof reason !== "string" || !reasons.has(reason as ReportReason)) {
     throw new Error("INVALID_REPORT_REASON");
   }
+  const rawDetails = formData.get("details");
+  const details = typeof rawDetails === "string" ? rawDetails.trim().slice(0, 500) || null : null;
   const service = new ModerationService(
     new DrizzleGalleryRepository(context.organizationId),
     new DrizzleContentReportRepository(),
@@ -148,50 +150,10 @@ export async function reportGalleryEntryAction(
     cryptoCommunityIds,
     context.flags,
   );
-  await service.report(context.viewer, submissionId, reason as ReportReason);
+  await service.report(context.viewer, submissionId, reason as ReportReason, details);
   revalidatePath(`/galeria/${submissionId}`);
-  redirect(`/galeria/${submissionId}?reportado=1`);
-}
-
-export async function moderateReportAction(
-  reportId: string,
-  formData: FormData,
-): Promise<void> {
-  const session = await requireCurrentSession();
-  const context = await requireCommunityContext(
-    session.user.id,
-    "moderation:manage",
-  );
-  const decision = formData.get("decision");
-  const service = new ModerationService(
-    new DrizzleGalleryRepository(context.organizationId, db, session.user.id),
-    new DrizzleContentReportRepository(),
-    systemCommunityClock,
-    cryptoCommunityIds,
-    context.flags,
-  );
-  if (decision === "hide") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "actioned",
-      resolution: "content_hidden",
-    });
-  } else if (decision === "remove") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "actioned",
-      resolution: "content_removed",
-    });
-  } else if (decision === "dismiss") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "dismissed",
-      resolution: "no_action",
-    });
-  } else {
-    throw new Error("INVALID_MODERATION_DECISION");
-  }
   revalidatePath("/staff/moderacion");
+  redirect(`/galeria/${submissionId}?reportado=1`);
 }
 
 export async function toggleGalleryStarAction(formData: FormData): Promise<void> {

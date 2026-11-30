@@ -4,6 +4,7 @@ import {
 } from "@/modules/community/db-actions";
 import type { GalleryCommentView } from "@/modules/community/db-community";
 import { Avatar } from "@/components/ui";
+import { CommentReportButton } from "./comment-report-button";
 
 const avatarColors = ["clay", "blue", "green", "yellow", "violet"] as const;
 
@@ -114,13 +115,20 @@ export function CommentThread({
                     </time>
                   </header>
                   <p>{comment.body}</p>
-                  {remove ? (
+                  {!readonly ? (
                     <div className="comment-item__actions">
-                      <form action={remove}>
-                        <button className="comment-item__action" type="submit">
-                          Eliminar
-                        </button>
-                      </form>
+                      {remove ? (
+                        <form action={remove}>
+                          <button className="comment-item__action" type="submit">
+                            Eliminar
+                          </button>
+                        </form>
+                      ) : (
+                        <CommentReportButton
+                          authorName={comment.authorName}
+                          commentId={comment.id}
+                        />
+                      )}
                     </div>
                   ) : null}
                 </div>

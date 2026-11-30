@@ -48,6 +48,7 @@ export class ModerationService {
     actor: GalleryViewer,
     galleryEntryId: string,
     reason: ReportReason,
+    details?: string | null,
   ): Promise<ContentReport> {
     const entry = await this.galleries.findById(galleryEntryId);
     if (!entry) {
@@ -69,11 +70,13 @@ export class ModerationService {
       );
     }
 
+    const cleanedDetails = details?.trim() ? details.trim().slice(0, 500) : null;
     const report: ContentReport = {
       id: this.ids.nextId(),
       galleryEntryId: entry.id,
       reporterId: actor.userId,
       reason,
+      details: cleanedDetails,
       status: "open",
       createdAt: this.clock.now(),
       reviewedAt: null,

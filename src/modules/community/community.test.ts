@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { moderationStatusFor } from "./db-community";
 import { PeerFeedbackService } from "./feedback-service";
 import { ModerationService } from "./moderation-service";
 import type {
@@ -257,5 +258,35 @@ describe("report moderation", () => {
         resolution: "no_action",
       }),
     ).rejects.toMatchObject({ code: "invalid_transition" });
+  });
+
+  it("derives current moderation status from the most recent state action and supports restoration", () => {
+    expect(moderationStatusFor([])).toBe("visible");
+    expect(
+      moderationStatusFor([
+        { action: "report_claimed" },
+        { action: "content_hidden" },
+      ]),
+    ).toBe("hidden");
+    expect(
+      moderationStatusFor([
+        { action: "content_restored" },
+        { action: "content_hidden" },
+      ]),
+    ).toBe("visible");
+    expect(
+      moderationStatusFor([
+        { action: "content_removed" },
+        { action: "content_restored" },
+        { action: "content_hidden" },
+      ]),
+    ).toBe("removed");
+    expect(
+      moderationStatusFor([
+        { action: "report_dismissed" },
+        { action: "content_restored" },
+        { action: "content_removed" },
+      ]),
+    ).toBe("visible");
   });
 });

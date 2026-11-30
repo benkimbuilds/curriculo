@@ -120,7 +120,7 @@ function extractRubricVersion(snapshot: Record<string, unknown>, fallback: strin
   return typeof snapshot.rubricVersion === "string" ? snapshot.rubricVersion : fallback;
 }
 
-function galleryDisplayFromSnapshot(
+export function galleryDisplayFromSnapshot(
   projectId: string,
   snapshot: Record<string, unknown>,
 ) {
@@ -149,11 +149,14 @@ function galleryDisplayFromSnapshot(
   };
 }
 
-function moderationStatusFor(
+export function moderationStatusFor(
   actions: readonly { action: string }[],
 ): ModerationStatus {
-  if (actions.some(({ action }) => action === "content_removed")) return "removed";
-  if (actions.some(({ action }) => action === "content_hidden")) return "hidden";
+  for (const { action } of actions) {
+    if (action === "content_removed") return "removed";
+    if (action === "content_hidden") return "hidden";
+    if (action === "content_restored") return "visible";
+  }
   return "visible";
 }
 
@@ -511,6 +514,7 @@ function fromDatabaseReport(row: typeof contentReports.$inferSelect): ContentRep
     galleryEntryId: row.targetId,
     reporterId: row.reporterUserId,
     reason: row.reasonCode as ReportReason,
+    details: row.details,
     status: statuses[row.status],
     createdAt: row.createdAt,
     reviewedAt: row.resolvedAt,
@@ -562,6 +566,7 @@ export class DrizzleContentReportRepository implements ContentReportRepository {
         targetType: "submission",
         targetId: report.galleryEntryId,
         reasonCode: report.reason,
+        details: report.details ?? null,
         status: statuses[report.status],
         assignedToUserId: report.reviewedBy,
         resolution: report.resolution,
@@ -1017,59 +1022,3 @@ export async function removeOwnGalleryComment(
   return { submissionId: comment.submissionId };
 }
 
-export interface ModerationQueueItem {
-  id: string;
-  targetId: string;
-  reason: ReportReason;
-  status: ReportStatus;
-  createdAt: Date;
-  projectTitle: string;
-  author: string;
-}
-
-export async function listModerationQueue(
-  actorUserId: string,
-  database: Database = db,
-): Promise<ModerationQueueItem[]> {
-  const context = await requireCommunityContext(
-    actorUserId,
-    "moderation:manage",
-    database,
-  );
-  const reports = await database
-    .select()
-    .from(contentReports)
-    .where(
-      and(
-        eq(contentReports.targetType, "submission"),
-        or(eq(contentReports.status, "open"), eq(contentReports.status, "reviewing")),
-      ),
-    )
-    .orderBy(asc(contentReports.createdAt));
-  const rows = await loadSubmissionRows(
-    database,
-    context.organizationId,
-    reports.map(({ targetId }) => targetId),
-  );
-  const scopedRows = context.viewer.roles.includes("administrator")
-    ? rows
-    : rows.filter(
-        ({ cohortId }) =>
-          cohortId !== null && context.viewer.staffedCohortIds.includes(cohortId),
-      );
-  const rowById = new Map(scopedRows.map((row) => [row.id, row]));
-  return reports.flatMap((report) => {
-    const row = rowById.get(report.targetId);
-    if (!row) return [];
-    const metadata = galleryDisplayFromSnapshot(row.projectId, row.snapshot);
-    return [{
-      id: report.id,
-      targetId: report.targetId,
-      reason: report.reasonCode as ReportReason,
-      status: fromDatabaseReport(report).status,
-      createdAt: report.createdAt,
-      projectTitle: metadata.title,
-      author: row.chosenName || row.accountName,
-    }];
-  });
-}
