@@ -9,7 +9,11 @@ import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { grantOrganizationRole, revokeOrganizationRole } from "@/modules/cohorts/service";
 import { recordAuditEvent } from "@/modules/audit/service";
 import { requirePermission } from "@/modules/authorization/service";
-import { hardDeleteUserAsAdmin, resetUserPasswordAsAdmin } from "@/modules/admin/user-service";
+import {
+  createUserAsAdmin,
+  hardDeleteUserAsAdmin,
+  resetUserPasswordAsAdmin,
+} from "@/modules/admin/user-service";
 import { db } from "@/db";
 import { roleAssignments, session as authSession, user } from "@/db/schema";
 import { ApplicationError } from "@/shared/errors";
@@ -27,6 +31,76 @@ export type HardDeleteUserActionState = {
   message: string;
   deleted?: boolean;
 };
+export type CreateUserActionState = {
+  status: "idle" | "success" | "error";
+  message: string;
+  createdUser?: {
+    userId: string;
+    name: string;
+    email: string;
+    temporaryPassword: string;
+    emailSent: boolean;
+  };
+};
+
+export async function createUserAction(
+  _previous: CreateUserActionState,
+  formData: FormData,
+): Promise<CreateUserActionState> {
+  try {
+    const input = z
+      .object({
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().email(),
+        passwordMode: z.enum(["generate", "custom"]).default("generate"),
+        password: z.string().optional(),
+        emailVerified: z.literal("true").optional(),
+        sendWelcomeEmail: z.literal("true").optional(),
+      })
+      .parse(Object.fromEntries(formData));
+
+    const roles = z.array(roleSchema).parse(formData.getAll("roles"));
+
+    const session = await requireCurrentSession();
+    const organizationId = await resolveDefaultOrganizationId();
+
+    const result = await createUserAsAdmin({
+      actorUserId: session.user.id,
+      organizationId,
+      name: input.name,
+      email: input.email,
+      roles,
+      password: input.passwordMode === "custom" ? input.password : undefined,
+      emailVerified: input.emailVerified === "true",
+      sendWelcomeEmail: input.sendWelcomeEmail === "true",
+    });
+
+    revalidatePath("/admin/usuarios");
+    revalidatePath("/admin");
+
+    return {
+      status: "success",
+      message: result.emailSent
+        ? "Usuario creado y correo encolado."
+        : "Usuario creado sin envío de correo.",
+      createdUser: {
+        userId: result.userId,
+        name: result.name,
+        email: result.email,
+        temporaryPassword: result.temporaryPassword,
+        emailSent: result.emailSent,
+      },
+    };
+  } catch (error) {
+    if (error instanceof ApplicationError) {
+      return { status: "error", message: error.message };
+    }
+    if (error instanceof z.ZodError) {
+      return { status: "error", message: "Revisa los datos del usuario." };
+    }
+    return { status: "error", message: "No pudimos crear la cuenta. Inténtalo de nuevo." };
+  }
+}
 
 export async function manageUserRoleAction(
   _previous: UserRoleActionState,

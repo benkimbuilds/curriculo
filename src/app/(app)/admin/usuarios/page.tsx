@@ -18,6 +18,7 @@ import { getCurrentSession } from "@/modules/auth/session";
 import type { PlatformRole } from "@/modules/authorization/policy";
 import { requirePermission } from "@/modules/authorization/service";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
+import { CreateUserModal } from "./create-user-modal";
 import { UserQuickActions } from "./user-quick-actions";
 
 const roleLabels: Record<PlatformRole, string> = {
@@ -74,22 +75,25 @@ export default async function AdminUsersPage({
           </div>
           <p>Cuentas, roles e inscripciones de la organización.</p>
         </div>
-        <FilterBar>
-          <FilterSearchInput
-            defaultValue={query.buscar}
-            label="Buscar usuario"
-            name="buscar"
-            placeholder="Buscar por nombre o correo…"
-          />
-          <FilterSelect
-            defaultValue={query.rol ?? ""}
-            label="Filtrar por rol"
-            name="rol"
-            options={Object.entries(roleLabels).map(([value, label]) => ({ value, label }))}
-            placeholder="Todos los roles"
-          />
-          <FilterSubmitButton>Filtrar</FilterSubmitButton>
-        </FilterBar>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+          <FilterBar>
+            <FilterSearchInput
+              defaultValue={query.buscar}
+              label="Buscar usuario"
+              name="buscar"
+              placeholder="Buscar por nombre o correo…"
+            />
+            <FilterSelect
+              defaultValue={query.rol ?? ""}
+              label="Filtrar por rol"
+              name="rol"
+              options={Object.entries(roleLabels).map(([value, label]) => ({ value, label }))}
+              placeholder="Todos los roles"
+            />
+            <FilterSubmitButton>Filtrar</FilterSubmitButton>
+          </FilterBar>
+          <CreateUserModal />
+        </div>
       </header>
 
       <section className="panel user-directory">
