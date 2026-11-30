@@ -3349,8 +3349,15 @@ label.filter-controls__search input {
 .mentoring-progress-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 145px;
+  gap: 6px;
+  min-width: 180px;
+}
+.mentoring-progress-meta {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  white-space: nowrap;
 }
 .mentoring-progress-cell small,
 .mentoring-status-cell small,

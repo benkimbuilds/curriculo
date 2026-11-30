@@ -610,14 +610,16 @@ export default async function MentoringPage({
                       </td>
                       <td>
                         <div className="mentoring-progress-cell">
-                          <ProgressBar
-                            label={`Sem. ${student.signals.currentWeekNumber} · ${student.signals.percent}%`}
-                            value={student.signals.percent}
-                          />
-                          <small>
-                            {student.signals.lastActivityAt
-                              ? `Últ. act. ${formatShortDate(student.signals.lastActivityAt)}`
-                              : "Sin actividad aún"}
+                          <ProgressBar value={student.signals.percent} />
+                          <small className="mentoring-progress-meta">
+                            <span>
+                              Sem. {student.signals.currentWeekNumber} · {student.signals.percent}%
+                            </span>
+                            <span>
+                              {student.signals.lastActivityAt
+                                ? `Últ. act. ${formatShortDate(student.signals.lastActivityAt)}`
+                                : "Sin actividad aún"}
+                            </span>
                           </small>
                         </div>
                       </td>
