@@ -120,7 +120,7 @@ function extractRubricVersion(snapshot: Record<string, unknown>, fallback: strin
   return typeof snapshot.rubricVersion === "string" ? snapshot.rubricVersion : fallback;
 }
 
-function galleryDisplayFromSnapshot(
+export function galleryDisplayFromSnapshot(
   projectId: string,
   snapshot: Record<string, unknown>,
 ) {
@@ -149,11 +149,14 @@ function galleryDisplayFromSnapshot(
   };
 }
 
-function moderationStatusFor(
+export function moderationStatusFor(
   actions: readonly { action: string }[],
 ): ModerationStatus {
-  if (actions.some(({ action }) => action === "content_removed")) return "removed";
-  if (actions.some(({ action }) => action === "content_hidden")) return "hidden";
+  for (const { action } of actions) {
+    if (action === "content_removed") return "removed";
+    if (action === "content_hidden") return "hidden";
+    if (action === "content_restored") return "visible";
+  }
   return "visible";
 }
 
@@ -511,6 +514,7 @@ function fromDatabaseReport(row: typeof contentReports.$inferSelect): ContentRep
     galleryEntryId: row.targetId,
     reporterId: row.reporterUserId,
     reason: row.reasonCode as ReportReason,
+    details: row.details,
     status: statuses[row.status],
     createdAt: row.createdAt,
     reviewedAt: row.resolvedAt,
@@ -562,6 +566,7 @@ export class DrizzleContentReportRepository implements ContentReportRepository {
         targetType: "submission",
         targetId: report.galleryEntryId,
         reasonCode: report.reason,
+        details: report.details ?? null,
         status: statuses[report.status],
         assignedToUserId: report.reviewedBy,
         resolution: report.resolution,

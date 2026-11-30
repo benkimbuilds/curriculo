@@ -95,6 +95,7 @@ export interface ContentReport {
   galleryEntryId: string;
   reporterId: string;
   reason: ReportReason;
+  details?: string | null;
   status: ReportStatus;
   createdAt: Date;
   reviewedAt: Date | null;

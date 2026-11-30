@@ -141,6 +141,8 @@ export async function reportGalleryEntryAction(
   if (typeof reason !== "string" || !reasons.has(reason as ReportReason)) {
     throw new Error("INVALID_REPORT_REASON");
   }
+  const rawDetails = formData.get("details");
+  const details = typeof rawDetails === "string" ? rawDetails.trim().slice(0, 500) || null : null;
   const service = new ModerationService(
     new DrizzleGalleryRepository(context.organizationId),
     new DrizzleContentReportRepository(),
@@ -148,8 +150,9 @@ export async function reportGalleryEntryAction(
     cryptoCommunityIds,
     context.flags,
   );
-  await service.report(context.viewer, submissionId, reason as ReportReason);
+  await service.report(context.viewer, submissionId, reason as ReportReason, details);
   revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/staff/moderacion");
   redirect(`/galeria/${submissionId}?reportado=1`);
 }
 
