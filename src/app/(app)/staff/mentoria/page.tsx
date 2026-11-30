@@ -594,7 +594,7 @@ export default async function MentoringPage({
                     { label: "Estudiante" },
                     { label: "Avance actual" },
                     { label: "Inscripción" },
-                    { label: "Asignar mentor" },
+                    { className: "data-table__action", label: <span className="sr-only">Asignar</span> },
                   ]}
                 >
                   {data.unmentored.items.map((student) => (
@@ -626,10 +626,11 @@ export default async function MentoringPage({
                           {formatShortDate(student.enrolledAt)}
                         </time>
                       </td>
-                      <td>
+                      <td className="data-table__action">
                         <UnmentoredAssignControls
                           canClaimSelf={isInstructor}
                           mentors={mentorChoices}
+                          studentEmail={student.email}
                           studentId={student.id}
                           studentName={student.name}
                         />
