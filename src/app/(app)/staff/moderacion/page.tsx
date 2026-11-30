@@ -31,7 +31,7 @@ import {
 } from "@/modules/community/moderation-hub";
 import { AuthorizationDeniedError } from "@/shared/errors";
 
-import { ModerationCaseActions } from "./moderation-case-actions";
+import { ModerationQueueTable } from "./moderation-queue-table";
 import { RestoreContentAction } from "./restore-content-action";
 
 const PAGE_SIZE = 10;
@@ -132,7 +132,7 @@ export default async function ModerationPage({
         }
       : kpis.openCount > 0
         ? {
-            title: `${kpis.openCount} reporte${kpis.openCount === 1 ? "" : "s"} sin asignar`,
+            title: `${kpis.openCount} caso${kpis.openCount === 1 ? "" : "s"} sin asignar`,
             body: "Toma un caso para revisarlo y registrar una decisión.",
             cta: "Ver abiertos",
             href: buildModerationHref({ vista: "cola", estado: "open" }),
@@ -170,7 +170,7 @@ export default async function ModerationPage({
         <section aria-label="Indicadores de moderación" className="admin-overview__kpis">
           <article className="admin-kpi">
             <div className="admin-kpi__top">
-              <span className="admin-kpi__label">Pendientes</span>
+              <span className="admin-kpi__label">Casos pendientes</span>
               <span
                 aria-hidden="true"
                 className={`admin-kpi__icon${kpis.totalPendingCount > 0 ? " admin-kpi__icon--warm" : ""}`}
@@ -181,7 +181,7 @@ export default async function ModerationPage({
             <strong className="admin-kpi__value">{kpis.totalPendingCount}</strong>
             <div className="admin-kpi__footer">
               <small>
-                {kpis.openCount} sin asignar · {kpis.reviewingCount} en revisión
+                {kpis.totalReportCount} reportes · {kpis.openCount} sin asignar · {kpis.reviewingCount} en revisión
               </small>
             </div>
           </article>
@@ -217,12 +217,12 @@ export default async function ModerationPage({
 
           <article className="admin-kpi">
             <div className="admin-kpi__top">
-              <span className="admin-kpi__label">Resueltos (30 d)</span>
+              <span className="admin-kpi__label">Casos cerrados (30 d)</span>
               <span aria-hidden="true" className="admin-kpi__icon admin-kpi__icon--good">
                 <CheckCircle2 strokeWidth={1.8} />
               </span>
             </div>
-            <strong className="admin-kpi__value">{kpis.resolvedLast30DaysCount}</strong>
+            <strong className="admin-kpi__value">{kpis.closedCasesLast30DaysCount}</strong>
             <div className="admin-kpi__footer">
               <small>Decisiones registradas en bitácora</small>
             </div>
@@ -325,113 +325,7 @@ export default async function ModerationPage({
         {activeView === "cola" ? (
           data.queue.items.length ? (
             <>
-              <DataTable
-                columns={[
-                  { label: "Contenido reportado" },
-                  { label: "Motivo" },
-                  { label: "Estado" },
-                  { label: "Reportado" },
-                  {
-                    className: "data-table__action",
-                    label: <span className="sr-only">Acciones</span>,
-                  },
-                ]}
-              >
-                {data.queue.items.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <div className="moderation-subject-cell">
-                        <div className="moderation-subject-cell__head">
-                          <span className="moderation-type-tag">
-                            {item.targetType === "comment" ? (
-                              <>
-                                <MessageSquare size={12} /> Comentario
-                              </>
-                            ) : (
-                              "Proyecto"
-                            )}
-                          </span>
-                          <Link
-                            className="moderation-subject-cell__title"
-                            href={`/galeria/${item.submissionId}`}
-                          >
-                            {item.projectTitle}
-                          </Link>
-                          {item.relatedReportCount > 1 ? (
-                            <StatusPill tone="warm">
-                              {item.relatedReportCount} reportes
-                            </StatusPill>
-                          ) : null}
-                        </div>
-                        {item.commentExcerpt ? (
-                          <p className="moderation-subject-cell__excerpt">
-                            “{item.commentExcerpt}”
-                          </p>
-                        ) : null}
-                        <small>
-                          por {item.authorName}
-                          {item.cohortName ? ` · ${item.cohortName}` : ""}
-                        </small>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="mentoring-status-cell">
-                        <StatusPill
-                          tone={
-                            item.severity === "high"
-                              ? "alert"
-                              : item.severity === "medium"
-                                ? "warm"
-                                : "neutral"
-                          }
-                        >
-                          {REPORT_REASON_LABELS[item.reason]}
-                        </StatusPill>
-                        {item.details ? (
-                          <small className="moderation-details-preview">
-                            {item.details}
-                          </small>
-                        ) : (
-                          <small>Reportado por {item.reporterName}</small>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="mentoring-status-cell">
-                        <StatusPill tone={item.status === "reviewing" ? "warm" : "neutral"}>
-                          {item.status === "reviewing" ? "En revisión" : "Abierto"}
-                        </StatusPill>
-                        {item.assignedToName ? (
-                          <small>{item.assignedToName}</small>
-                        ) : (
-                          <small>Sin asignar</small>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <time className="mentoring-muted" dateTime={item.createdAt.toISOString()}>
-                        {formatDateTime(item.createdAt)}
-                      </time>
-                    </td>
-                    <td className="data-table__action">
-                      <ModerationCaseActions
-                        authorName={item.authorName}
-                        commentExcerpt={item.commentExcerpt}
-                        details={item.details}
-                        projectTitle={item.projectTitle}
-                        reasonLabel={REPORT_REASON_LABELS[item.reason]}
-                        relatedReportCount={item.relatedReportCount}
-                        reportId={item.id}
-                        reporterName={item.reporterName}
-                        severity={item.severity}
-                        status={item.status}
-                        submissionId={item.submissionId}
-                        targetType={item.targetType}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
+              <ModerationQueueTable cases={data.queue.items} />
 
               <TablePagination
                 basePath="/staff/moderacion"

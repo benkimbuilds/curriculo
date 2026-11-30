@@ -7,9 +7,9 @@ import { requireCurrentSession } from "@/modules/auth/session";
 import { AuthorizationDeniedError, ResourceNotFoundError } from "@/shared/errors";
 
 import {
-  claimModerationReport,
+  claimModerationCase,
   reportGalleryComment,
-  resolveModerationReport,
+  resolveModerationCase,
   restoreModeratedContent,
   type ModerationDecision,
   type ModerationTargetType,
@@ -57,7 +57,7 @@ function mapActionError(error: unknown, fallback: string): ModerationActionState
   if (error instanceof ResourceNotFoundError) {
     return {
       status: "error",
-      message: "No se encontró el contenido o reporte solicitado.",
+      message: "No se encontró el contenido solicitado.",
       timestamp: Date.now(),
     };
   }
@@ -67,54 +67,66 @@ function mapActionError(error: unknown, fallback: string): ModerationActionState
   return { status: "error", message: fallback, timestamp: Date.now() };
 }
 
-export async function claimModerationReportAction(
+function readTarget(formData: FormData) {
+  const targetType = targetTypeSchema.safeParse(formData.get("targetType"));
+  const targetId = uuidSchema.safeParse(formData.get("targetId"));
+  if (!targetType.success || !targetId.success) return null;
+  return {
+    targetType: targetType.data as ModerationTargetType,
+    targetId: targetId.data,
+  };
+}
+
+function readNote(formData: FormData): string | null {
+  const raw = formData.get("note");
+  const note = typeof raw === "string" ? raw.trim().slice(0, 500) : "";
+  return note || null;
+}
+
+export async function claimModerationCaseAction(
   _prevState: ModerationActionState,
   formData: FormData,
 ): Promise<ModerationActionState> {
   const session = await requireCurrentSession();
-  const parsedId = uuidSchema.safeParse(formData.get("reportId"));
-  if (!parsedId.success) {
-    return { status: "error", message: "Reporte inválido.", timestamp: Date.now() };
+  const target = readTarget(formData);
+  if (!target) {
+    return { status: "error", message: "Caso inválido.", timestamp: Date.now() };
   }
   try {
-    const { submissionId } = await claimModerationReport({
+    const { submissionId, claimedNow } = await claimModerationCase({
       actorUserId: session.user.id,
-      reportId: parsedId.data,
+      targetType: target.targetType,
+      targetId: target.targetId,
     });
-    revalidateModerationPaths(submissionId);
-    return {
-      status: "success",
-      message: "Caso tomado en revisión.",
-      timestamp: Date.now(),
-    };
+    if (claimedNow) revalidateModerationPaths(submissionId);
+    return { status: "success", timestamp: Date.now() };
   } catch (error) {
     return mapActionError(error, "No pudimos tomar el caso.");
   }
 }
 
-export async function resolveModerationReportAction(
+export async function resolveModerationCaseAction(
   _prevState: ModerationActionState,
   formData: FormData,
 ): Promise<ModerationActionState> {
   const session = await requireCurrentSession();
-  const parsedId = uuidSchema.safeParse(formData.get("reportId"));
+  const target = readTarget(formData);
   const parsedDecision = decisionSchema.safeParse(formData.get("decision"));
-  if (!parsedId.success || !parsedDecision.success) {
+  if (!target || !parsedDecision.success) {
     return {
       status: "error",
       message: "Selecciona una decisión válida.",
       timestamp: Date.now(),
     };
   }
-  const rawNote = formData.get("note");
-  const note = typeof rawNote === "string" ? rawNote.trim().slice(0, 500) : "";
 
   try {
-    const { submissionId, closedCount } = await resolveModerationReport({
+    const { submissionId, closedCount } = await resolveModerationCase({
       actorUserId: session.user.id,
-      reportId: parsedId.data,
+      targetType: target.targetType,
+      targetId: target.targetId,
       decision: parsedDecision.data as ModerationDecision,
-      note: note || null,
+      note: readNote(formData),
     });
     revalidateModerationPaths(submissionId);
     const label =
@@ -122,9 +134,8 @@ export async function resolveModerationReportAction(
         ? "Contenido ocultado"
         : parsedDecision.data === "remove"
           ? "Contenido eliminado"
-          : "Reporte descartado";
-    const suffix =
-      closedCount > 1 ? ` (${closedCount} reportes cerrados)` : "";
+          : "Caso descartado";
+    const suffix = closedCount > 1 ? ` · ${closedCount} reportes cerrados` : "";
     return {
       status: "success",
       message: `${label}${suffix}.`,
@@ -140,26 +151,23 @@ export async function restoreModeratedContentAction(
   formData: FormData,
 ): Promise<ModerationActionState> {
   const session = await requireCurrentSession();
-  const parsedType = targetTypeSchema.safeParse(formData.get("targetType"));
-  const parsedId = uuidSchema.safeParse(formData.get("targetId"));
-  if (!parsedType.success || !parsedId.success) {
+  const target = readTarget(formData);
+  if (!target) {
     return { status: "error", message: "Objetivo inválido.", timestamp: Date.now() };
   }
-  const rawNote = formData.get("note");
-  const note = typeof rawNote === "string" ? rawNote.trim().slice(0, 500) : "";
 
   try {
     const { submissionId } = await restoreModeratedContent({
       actorUserId: session.user.id,
-      targetType: parsedType.data as ModerationTargetType,
-      targetId: parsedId.data,
-      note: note || null,
+      targetType: target.targetType,
+      targetId: target.targetId,
+      note: readNote(formData),
     });
     revalidateModerationPaths(submissionId);
     return {
       status: "success",
       message:
-        parsedType.data === "comment"
+        target.targetType === "comment"
           ? "Comentario restaurado en el hilo."
           : "Proyecto restaurado en la galería.",
       timestamp: Date.now(),

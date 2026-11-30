@@ -156,47 +156,6 @@ export async function reportGalleryEntryAction(
   redirect(`/galeria/${submissionId}?reportado=1`);
 }
 
-export async function moderateReportAction(
-  reportId: string,
-  formData: FormData,
-): Promise<void> {
-  const session = await requireCurrentSession();
-  const context = await requireCommunityContext(
-    session.user.id,
-    "moderation:manage",
-  );
-  const decision = formData.get("decision");
-  const service = new ModerationService(
-    new DrizzleGalleryRepository(context.organizationId, db, session.user.id),
-    new DrizzleContentReportRepository(),
-    systemCommunityClock,
-    cryptoCommunityIds,
-    context.flags,
-  );
-  if (decision === "hide") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "actioned",
-      resolution: "content_hidden",
-    });
-  } else if (decision === "remove") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "actioned",
-      resolution: "content_removed",
-    });
-  } else if (decision === "dismiss") {
-    await service.moderate(context.viewer, {
-      reportId,
-      nextStatus: "dismissed",
-      resolution: "no_action",
-    });
-  } else {
-    throw new Error("INVALID_MODERATION_DECISION");
-  }
-  revalidatePath("/staff/moderacion");
-}
-
 export async function toggleGalleryStarAction(formData: FormData): Promise<void> {
   const session = await requireCurrentSession();
   const submissionId = String(formData.get("submissionId") ?? "");

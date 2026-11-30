@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { db, type Database } from "@/db";
 import {
@@ -16,57 +16,48 @@ import {
 import { AuthorizationDeniedError, ResourceNotFoundError } from "@/shared/errors";
 
 import {
+  DrizzleGalleryRepository,
   galleryDisplayFromSnapshot,
   moderationStatusFor,
   requireCommunityContext,
 } from "./db-community";
 import {
-  CommunityDomainError,
-  type ModerationStatus,
-  type ReportReason,
-} from "./types";
+  MODERATION_ACTION_LABELS,
+  REPORT_REASON_LABELS,
+  REPORT_REASON_SEVERITY,
+  type ModerationSeverity,
+} from "./moderation-labels";
+import { CommunityDomainError, type ModerationStatus, type ReportReason } from "./types";
 import { decideGalleryAccess } from "./visibility";
+
+export {
+  MODERATION_ACTION_LABELS,
+  REPORT_REASON_LABELS,
+  REPORT_REASON_SEVERITY,
+} from "./moderation-labels";
+export type { ModerationSeverity } from "./moderation-labels";
 
 export type ModerationHubView = "cola" | "moderados" | "historial";
 export type ModerationTargetType = "submission" | "comment";
 export type ModerationTargetFilter = "all" | ModerationTargetType;
 export type ModerationQueueStatusFilter = "all" | "open" | "reviewing";
-export type ModerationSeverity = "high" | "medium" | "low";
 export type ModerationDecision = "hide" | "remove" | "dismiss";
 
-export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
-  personal_information: "Datos personales",
-  harassment: "Acoso",
-  hate_or_discrimination: "Odio o discriminación",
-  sexual_content: "Contenido sexual",
-  copyright: "Derechos de autor",
-  other_safety_concern: "Otro riesgo de seguridad",
-  spam: "Spam",
-};
-
-export const REPORT_REASON_SEVERITY: Record<ReportReason, ModerationSeverity> = {
-  personal_information: "high",
-  harassment: "high",
-  hate_or_discrimination: "high",
-  sexual_content: "high",
-  copyright: "medium",
-  other_safety_concern: "medium",
-  spam: "low",
-};
-
-export const MODERATION_ACTION_LABELS: Record<string, string> = {
-  content_hidden: "Proyecto ocultado",
-  content_removed: "Proyecto eliminado",
-  content_restored: "Proyecto restaurado",
-  comment_hidden: "Comentario ocultado",
-  comment_removed: "Comentario eliminado",
-  comment_restored: "Comentario restaurado",
-  report_claimed: "Tomado en revisión",
-  report_dismissed: "Reporte descartado",
-};
-
-export interface ModerationQueueRecord {
+/** One individual report inside a case. */
+export interface ModerationReportEntry {
   id: string;
+  reporterName: string;
+  reason: ReportReason;
+  details: string | null;
+  createdAt: Date;
+}
+
+/**
+ * A moderation case groups every open/reviewing report on the same
+ * project or comment, so the moderator reviews and decides once.
+ */
+export interface ModerationCaseRecord {
+  key: string;
   targetType: ModerationTargetType;
   targetId: string;
   submissionId: string;
@@ -74,19 +65,16 @@ export interface ModerationQueueRecord {
   commentExcerpt: string | null;
   authorId: string;
   authorName: string;
-  authorEmail: string;
-  cohortId: string | null;
   cohortName: string | null;
-  reporterId: string;
-  reporterName: string;
-  reason: ReportReason;
   severity: ModerationSeverity;
-  details: string | null;
+  reasons: ReportReason[];
+  reports: ModerationReportEntry[];
+  reportCount: number;
   status: "open" | "reviewing";
   assignedToUserId: string | null;
   assignedToName: string | null;
-  createdAt: Date;
-  relatedReportCount: number;
+  openedAt: Date;
+  suggestedDecision: ModerationDecision;
 }
 
 export interface ModeratedContentRecord {
@@ -123,9 +111,10 @@ export interface ModerationHubKpis {
   openCount: number;
   reviewingCount: number;
   totalPendingCount: number;
+  totalReportCount: number;
   highSeverityCount: number;
   moderatedContentCount: number;
-  resolvedLast30DaysCount: number;
+  closedCasesLast30DaysCount: number;
 }
 
 export interface PaginatedSlice<T> {
@@ -140,7 +129,7 @@ export interface ModerationHubData {
   activeView: ModerationHubView;
   isAdmin: boolean;
   kpis: ModerationHubKpis;
-  queue: PaginatedSlice<ModerationQueueRecord>;
+  queue: PaginatedSlice<ModerationCaseRecord>;
   moderated: PaginatedSlice<ModeratedContentRecord>;
   history: PaginatedSlice<ModerationHistoryRecord>;
 }
@@ -194,6 +183,10 @@ function severityRank(severity: ModerationSeverity): number {
   if (severity === "high") return 0;
   if (severity === "medium") return 1;
   return 2;
+}
+
+function normalizeReason(code: string): ReportReason {
+  return (code in REPORT_REASON_LABELS ? code : "other_safety_concern") as ReportReason;
 }
 
 async function loadUserNamesMap(
@@ -315,6 +308,62 @@ async function loadCommentMetaMap(
   );
 }
 
+/**
+ * Submission ids (as text) visible to the actor's moderation scope.
+ * Admins see every submission in the organization; facilitators only see
+ * submissions from cohorts they staff. Applied in SQL so out-of-scope rows
+ * are never loaded.
+ */
+function scopedSubmissionIdsQuery(
+  database: Database,
+  organizationId: string,
+  isAdmin: boolean,
+  staffedCohortIds: readonly string[],
+) {
+  const conditions: SQL[] = [eq(programs.organizationId, organizationId)];
+  if (!isAdmin) {
+    conditions.push(
+      staffedCohortIds.length
+        ? inArray(enrollments.cohortId, [...staffedCohortIds])
+        : sql`false`,
+    );
+  }
+  return database
+    .select({ id: sql<string>`${submissions.id}::text` })
+    .from(submissions)
+    .innerJoin(enrollments, eq(enrollments.id, submissions.enrollmentId))
+    .innerJoin(programVersions, eq(programVersions.id, enrollments.programVersionId))
+    .innerJoin(programs, eq(programs.id, programVersions.programId))
+    .where(and(...conditions));
+}
+
+/** Gallery comment ids (as text) belonging to in-scope submissions. */
+function scopedCommentIdsQuery(
+  database: Database,
+  organizationId: string,
+  isAdmin: boolean,
+  staffedCohortIds: readonly string[],
+) {
+  return database
+    .select({ id: sql<string>`${galleryComments.id}::text` })
+    .from(galleryComments)
+    .where(
+      inArray(
+        sql`${galleryComments.submissionId}::text`,
+        scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+      ),
+    );
+}
+
+function buildSuggestedDecision(
+  severity: ModerationSeverity,
+  reportCount: number,
+): ModerationDecision {
+  // Low-severity reports from a single reporter are usually noise; anything
+  // serious or reported by several people is suggested for hiding.
+  return severity === "low" && reportCount < 3 ? "dismiss" : "hide";
+}
+
 export async function loadModerationHubData(input: {
   actorUserId: string;
   view?: ModerationHubView;
@@ -334,6 +383,7 @@ export async function loadModerationHubData(input: {
   );
   const isAdmin = context.viewer.roles.includes("administrator");
   const staffedCohortIds = context.viewer.staffedCohortIds;
+  const organizationId = context.organizationId;
   const activeView: ModerationHubView = input.view ?? "cola";
   const page = input.page ?? 1;
   const pageSize = input.pageSize ?? 10;
@@ -347,7 +397,7 @@ export async function loadModerationHubData(input: {
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [pendingReports, recentActions, moderatedComments, resolvedRecentReports] =
+  const [pendingReports, recentActions, moderatedComments, closedRecentReports] =
     await Promise.all([
       database
         .select()
@@ -362,9 +412,25 @@ export async function loadModerationHubData(input: {
       database
         .select()
         .from(moderationActions)
-        .where(inArray(moderationActions.targetType, ["submission", "comment"]))
-        .orderBy(desc(moderationActions.createdAt))
-        .limit(200),
+        .where(
+          or(
+            and(
+              eq(moderationActions.targetType, "submission"),
+              inArray(
+                moderationActions.targetId,
+                scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+              ),
+            ),
+            and(
+              eq(moderationActions.targetType, "comment"),
+              inArray(
+                moderationActions.targetId,
+                scopedCommentIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+              ),
+            ),
+          ),
+        )
+        .orderBy(desc(moderationActions.createdAt)),
       database
         .select({
           id: galleryComments.id,
@@ -380,12 +446,18 @@ export async function loadModerationHubData(input: {
         .from(galleryComments)
         .innerJoin(user, eq(user.id, galleryComments.authorUserId))
         .leftJoin(profiles, eq(profiles.userId, user.id))
-        .where(ne(galleryComments.moderationStatus, "visible"))
-        .orderBy(desc(galleryComments.updatedAt))
-        .limit(200),
+        .where(
+          and(
+            ne(galleryComments.moderationStatus, "visible"),
+            inArray(
+              sql`${galleryComments.submissionId}::text`,
+              scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+            ),
+          ),
+        )
+        .orderBy(desc(galleryComments.updatedAt)),
       database
         .select({
-          id: contentReports.id,
           targetType: contentReports.targetType,
           targetId: contentReports.targetId,
         })
@@ -399,7 +471,6 @@ export async function loadModerationHubData(input: {
         ),
     ]);
 
-  // Collect all comment IDs & submission IDs needed for resolution
   const commentIds = new Set<string>();
   const submissionIds = new Set<string>();
   const userIds = new Set<string>();
@@ -419,9 +490,9 @@ export async function loadModerationHubData(input: {
     commentIds.add(comment.id);
     submissionIds.add(comment.submissionId);
   }
-  for (const resolved of resolvedRecentReports) {
-    if (resolved.targetType === "comment") commentIds.add(resolved.targetId);
-    if (resolved.targetType === "submission") submissionIds.add(resolved.targetId);
+  for (const closed of closedRecentReports) {
+    if (closed.targetType === "comment") commentIds.add(closed.targetId);
+    if (closed.targetType === "submission") submissionIds.add(closed.targetId);
   }
 
   const [commentMap, userMap] = await Promise.all([
@@ -433,104 +504,98 @@ export async function loadModerationHubData(input: {
     submissionIds.add(comment.submissionId);
   }
 
-  const submissionMap = await loadSubmissionMetaMap(
-    database,
-    context.organizationId,
-    [...submissionIds],
-  );
+  const submissionMap = await loadSubmissionMetaMap(database, organizationId, [
+    ...submissionIds,
+  ]);
 
-  // Count open/reviewing reports per target for sibling grouping
-  const targetReportCounts = new Map<string, number>();
-  for (const report of pendingReports) {
-    const key = `${report.targetType}:${report.targetId}`;
-    targetReportCounts.set(key, (targetReportCounts.get(key) ?? 0) + 1);
-  }
-
-  // Build scoped queue items
-  const allQueueItems: ModerationQueueRecord[] = [];
+  // ---- Queue: group open/reviewing reports into one case per target ----
+  const caseMap = new Map<string, ModerationCaseRecord>();
   for (const report of pendingReports) {
     const targetType = report.targetType as ModerationTargetType;
+    let submission: SubmissionMeta | undefined;
+    let commentExcerpt: string | null = null;
+    let authorId: string;
+    let authorName: string;
+
     if (targetType === "submission") {
-      const submission = submissionMap.get(report.targetId);
+      submission = submissionMap.get(report.targetId);
       if (!submission) continue;
-      if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
-      const reason = (
-        report.reasonCode in REPORT_REASON_LABELS
-          ? report.reasonCode
-          : "other_safety_concern"
-      ) as ReportReason;
-      allQueueItems.push({
-        id: report.id,
-        targetType: "submission",
-        targetId: report.targetId,
-        submissionId: submission.id,
-        projectTitle: submission.projectTitle,
-        commentExcerpt: null,
-        authorId: submission.ownerId,
-        authorName: submission.ownerName,
-        authorEmail: submission.ownerEmail,
-        cohortId: submission.cohortId,
-        cohortName: submission.cohortName,
-        reporterId: report.reporterUserId,
-        reporterName: userMap.get(report.reporterUserId)?.name ?? "Usuario",
-        reason,
-        severity: REPORT_REASON_SEVERITY[reason],
-        details: report.details,
-        status: report.status === "reviewing" ? "reviewing" : "open",
-        assignedToUserId: report.assignedToUserId,
-        assignedToName: report.assignedToUserId
-          ? (userMap.get(report.assignedToUserId)?.name ?? "Staff")
-          : null,
-        createdAt: report.createdAt,
-        relatedReportCount: targetReportCounts.get(`submission:${report.targetId}`) ?? 1,
-      });
-    } else if (targetType === "comment") {
+      authorId = submission.ownerId;
+      authorName = submission.ownerName;
+    } else {
       const comment = commentMap.get(report.targetId);
       if (!comment) continue;
-      const submission = submissionMap.get(comment.submissionId);
+      submission = submissionMap.get(comment.submissionId);
       if (!submission) continue;
-      if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
-      const reason = (
-        report.reasonCode in REPORT_REASON_LABELS
-          ? report.reasonCode
-          : "other_safety_concern"
-      ) as ReportReason;
-      allQueueItems.push({
-        id: report.id,
-        targetType: "comment",
-        targetId: comment.id,
-        submissionId: submission.id,
-        projectTitle: submission.projectTitle,
-        commentExcerpt: comment.body,
-        authorId: comment.authorId,
-        authorName: comment.authorName,
-        authorEmail: comment.authorEmail,
-        cohortId: submission.cohortId,
-        cohortName: submission.cohortName,
-        reporterId: report.reporterUserId,
-        reporterName: userMap.get(report.reporterUserId)?.name ?? "Usuario",
-        reason,
-        severity: REPORT_REASON_SEVERITY[reason],
-        details: report.details,
-        status: report.status === "reviewing" ? "reviewing" : "open",
-        assignedToUserId: report.assignedToUserId,
-        assignedToName: report.assignedToUserId
-          ? (userMap.get(report.assignedToUserId)?.name ?? "Staff")
-          : null,
-        createdAt: report.createdAt,
-        relatedReportCount: targetReportCounts.get(`comment:${comment.id}`) ?? 1,
-      });
+      authorId = comment.authorId;
+      authorName = comment.authorName;
+      commentExcerpt = comment.body;
     }
+    if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
+
+    const key = `${targetType}:${report.targetId}`;
+    const entry: ModerationReportEntry = {
+      id: report.id,
+      reporterName: userMap.get(report.reporterUserId)?.name ?? "Usuario",
+      reason: normalizeReason(report.reasonCode),
+      details: report.details,
+      createdAt: report.createdAt,
+    };
+    const existing = caseMap.get(key);
+    if (existing) {
+      existing.reports.push(entry);
+      existing.reportCount += 1;
+      if (report.status === "reviewing") existing.status = "reviewing";
+      if (!existing.assignedToUserId && report.assignedToUserId) {
+        existing.assignedToUserId = report.assignedToUserId;
+        existing.assignedToName = userMap.get(report.assignedToUserId)?.name ?? "Staff";
+      }
+      continue;
+    }
+    caseMap.set(key, {
+      key,
+      targetType,
+      targetId: report.targetId,
+      submissionId: submission.id,
+      projectTitle: submission.projectTitle,
+      commentExcerpt,
+      authorId,
+      authorName,
+      cohortName: submission.cohortName,
+      severity: "low",
+      reasons: [],
+      reports: [entry],
+      reportCount: 1,
+      status: report.status === "reviewing" ? "reviewing" : "open",
+      assignedToUserId: report.assignedToUserId,
+      assignedToName: report.assignedToUserId
+        ? (userMap.get(report.assignedToUserId)?.name ?? "Staff")
+        : null,
+      openedAt: report.createdAt,
+      suggestedDecision: "hide",
+    });
   }
 
-  // Sort queue by severity (high -> medium -> low), then oldest first
-  allQueueItems.sort((a, b) => {
-    const sevDiff = severityRank(a.severity) - severityRank(b.severity);
-    if (sevDiff !== 0) return sevDiff;
-    return a.createdAt.getTime() - b.createdAt.getTime();
+  const allCases = [...caseMap.values()].map((caseRecord) => {
+    const reasons = [...new Set(caseRecord.reports.map((r) => r.reason))].sort(
+      (a, b) => severityRank(REPORT_REASON_SEVERITY[a]) - severityRank(REPORT_REASON_SEVERITY[b]),
+    );
+    const severity = REPORT_REASON_SEVERITY[reasons[0] ?? "other_safety_concern"];
+    return {
+      ...caseRecord,
+      reasons,
+      severity,
+      suggestedDecision: buildSuggestedDecision(severity, caseRecord.reportCount),
+    };
   });
 
-  // Build currently moderated content (submissions + comments)
+  allCases.sort((a, b) => {
+    const sevDiff = severityRank(a.severity) - severityRank(b.severity);
+    if (sevDiff !== 0) return sevDiff;
+    return a.openedAt.getTime() - b.openedAt.getTime();
+  });
+
+  // ---- Moderated content (projects + comments currently hidden/removed) ----
   const submissionActionsByTarget = new Map<string, (typeof recentActions)[number][]>();
   const latestCommentActionByTarget = new Map<string, (typeof recentActions)[number]>();
   for (const action of recentActions) {
@@ -602,7 +667,7 @@ export async function loadModerationHubData(input: {
 
   allModeratedItems.sort((a, b) => b.lastActionAt.getTime() - a.lastActionAt.getTime());
 
-  // Build scoped history items
+  // ---- History ----
   const allHistoryItems: ModerationHistoryRecord[] = [];
   for (const action of recentActions) {
     const targetType = action.targetType as ModerationTargetType;
@@ -644,45 +709,44 @@ export async function loadModerationHubData(input: {
     }
   }
 
-  // Count resolved reports in last 30 days within scope
-  let resolvedLast30DaysCount = 0;
-  for (const resolved of resolvedRecentReports) {
-    if (resolved.targetType === "submission") {
-      const sub = submissionMap.get(resolved.targetId);
-      if (sub && isCohortInScope(isAdmin, staffedCohortIds, sub.cohortId)) {
-        resolvedLast30DaysCount += 1;
-      }
-    } else if (resolved.targetType === "comment") {
-      const comment = commentMap.get(resolved.targetId);
-      const sub = comment ? submissionMap.get(comment.submissionId) : undefined;
-      if (sub && isCohortInScope(isAdmin, staffedCohortIds, sub.cohortId)) {
-        resolvedLast30DaysCount += 1;
-      }
+  // ---- KPIs (computed over the whole scope, before view filters) ----
+  const closedCaseKeys = new Set<string>();
+  for (const closed of closedRecentReports) {
+    const key = `${closed.targetType}:${closed.targetId}`;
+    const submissionOfTarget =
+      closed.targetType === "submission"
+        ? submissionMap.get(closed.targetId)
+        : (() => {
+            const comment = commentMap.get(closed.targetId);
+            return comment ? submissionMap.get(comment.submissionId) : undefined;
+          })();
+    if (submissionOfTarget && isCohortInScope(isAdmin, staffedCohortIds, submissionOfTarget.cohortId)) {
+      closedCaseKeys.add(key);
     }
   }
 
   const kpis: ModerationHubKpis = {
-    openCount: allQueueItems.filter((item) => item.status === "open").length,
-    reviewingCount: allQueueItems.filter((item) => item.status === "reviewing").length,
-    totalPendingCount: allQueueItems.length,
-    highSeverityCount: allQueueItems.filter((item) => item.severity === "high").length,
+    openCount: allCases.filter((item) => item.status === "open").length,
+    reviewingCount: allCases.filter((item) => item.status === "reviewing").length,
+    totalPendingCount: allCases.length,
+    totalReportCount: allCases.reduce((sum, item) => sum + item.reportCount, 0),
+    highSeverityCount: allCases.filter((item) => item.severity === "high").length,
     moderatedContentCount: allModeratedItems.length,
-    resolvedLast30DaysCount,
+    closedCasesLast30DaysCount: closedCaseKeys.size,
   };
 
-  // Apply view-specific filters
-  const filteredQueue = allQueueItems.filter((item) => {
+  // ---- View filters ----
+  const filteredCases = allCases.filter((item) => {
     if (targetFilter !== "all" && item.targetType !== targetFilter) return false;
     if (statusFilter !== "all" && item.status !== statusFilter) return false;
-    if (reasonFilter && item.reason !== reasonFilter) return false;
+    if (reasonFilter && !item.reasons.includes(reasonFilter)) return false;
     if (search) {
       const haystack = [
         item.projectTitle,
         item.commentExcerpt ?? "",
         item.authorName,
-        item.reporterName,
-        item.details ?? "",
-        REPORT_REASON_LABELS[item.reason],
+        ...item.reports.map((r) => `${r.reporterName} ${r.details ?? ""}`),
+        ...item.reasons.map((reason) => REPORT_REASON_LABELS[reason]),
       ]
         .join(" ")
         .toLowerCase();
@@ -729,7 +793,7 @@ export async function loadModerationHubData(input: {
     activeView,
     isAdmin,
     kpis,
-    queue: paginate(filteredQueue, activeView === "cola" ? page : 1, pageSize),
+    queue: paginate(filteredCases, activeView === "cola" ? page : 1, pageSize),
     moderated: paginate(
       filteredModerated,
       activeView === "moderados" ? page : 1,
@@ -762,11 +826,34 @@ async function resolveTargetScope(
   return { submissionId: sub.id, cohortId: sub.cohortId };
 }
 
-export async function claimModerationReport(input: {
+async function loadPendingReportsForTarget(
+  database: Database,
+  targetType: ModerationTargetType,
+  targetId: string,
+) {
+  return database
+    .select()
+    .from(contentReports)
+    .where(
+      and(
+        eq(contentReports.targetType, targetType),
+        eq(contentReports.targetId, targetId),
+        or(eq(contentReports.status, "open"), eq(contentReports.status, "reviewing")),
+      ),
+    )
+    .orderBy(asc(contentReports.createdAt));
+}
+
+/**
+ * Assigns every open report on a project/comment to the actor. Idempotent when
+ * the actor already owns the case.
+ */
+export async function claimModerationCase(input: {
   actorUserId: string;
-  reportId: string;
+  targetType: ModerationTargetType;
+  targetId: string;
   database?: Database;
-}): Promise<{ submissionId: string }> {
+}): Promise<{ submissionId: string; claimedNow: boolean }> {
   const database = input.database ?? db;
   const context = await requireCommunityContext(
     input.actorUserId,
@@ -775,29 +862,40 @@ export async function claimModerationReport(input: {
   );
   const isAdmin = context.viewer.roles.includes("administrator");
 
-  const [report] = await database
-    .select()
-    .from(contentReports)
-    .where(eq(contentReports.id, input.reportId))
-    .limit(1);
-  if (!report) throw new ResourceNotFoundError("Content report");
-  if (report.status !== "open" && report.status !== "reviewing") {
-    throw new CommunityDomainError(
-      "invalid_transition",
-      "Este reporte ya fue cerrado.",
-    );
+  const reports = await loadPendingReportsForTarget(
+    database,
+    input.targetType,
+    input.targetId,
+  );
+  if (!reports.length) {
+    throw new CommunityDomainError("invalid_transition", "Este caso ya fue resuelto.");
   }
 
-  const targetType = report.targetType as ModerationTargetType;
   const scope = await resolveTargetScope(
     database,
     context.organizationId,
-    targetType,
-    report.targetId,
+    input.targetType,
+    input.targetId,
   );
   if (!isCohortInScope(isAdmin, context.viewer.staffedCohortIds, scope.cohortId)) {
     throw new AuthorizationDeniedError("moderation:manage");
   }
+
+  const ownedByOther = reports.some(
+    (report) => report.assignedToUserId && report.assignedToUserId !== input.actorUserId,
+  );
+  if (ownedByOther) {
+    throw new CommunityDomainError(
+      "invalid_transition",
+      "Otro moderador ya está revisando este caso.",
+    );
+  }
+
+  const alreadyMine = reports.every(
+    (report) =>
+      report.status === "reviewing" && report.assignedToUserId === input.actorUserId,
+  );
+  if (alreadyMine) return { submissionId: scope.submissionId, claimedNow: false };
 
   const now = new Date();
   await database.transaction(async (tx) => {
@@ -808,25 +906,36 @@ export async function claimModerationReport(input: {
         assignedToUserId: input.actorUserId,
         updatedAt: now,
       })
-      .where(eq(contentReports.id, report.id));
+      .where(
+        and(
+          eq(contentReports.targetType, input.targetType),
+          eq(contentReports.targetId, input.targetId),
+          or(eq(contentReports.status, "open"), eq(contentReports.status, "reviewing")),
+        ),
+      );
 
     await tx.insert(moderationActions).values({
-      reportId: report.id,
+      reportId: reports[0]?.id ?? null,
       actorUserId: input.actorUserId,
       action: "report_claimed",
-      targetType,
-      targetId: report.targetId,
+      targetType: input.targetType,
+      targetId: input.targetId,
       reason: "Caso tomado en revisión",
       createdAt: now,
     });
   });
 
-  return { submissionId: scope.submissionId };
+  return { submissionId: scope.submissionId, claimedNow: true };
 }
 
-export async function resolveModerationReport(input: {
+/**
+ * Applies one decision to every open/reviewing report on a project or comment.
+ * Only the assigned moderator can decide, unless the actor is an administrator.
+ */
+export async function resolveModerationCase(input: {
   actorUserId: string;
-  reportId: string;
+  targetType: ModerationTargetType;
+  targetId: string;
   decision: ModerationDecision;
   note?: string | null;
   database?: Database;
@@ -839,39 +948,43 @@ export async function resolveModerationReport(input: {
   );
   const isAdmin = context.viewer.roles.includes("administrator");
 
-  const [report] = await database
-    .select()
-    .from(contentReports)
-    .where(eq(contentReports.id, input.reportId))
-    .limit(1);
-  if (!report) throw new ResourceNotFoundError("Content report");
-  if (report.status !== "open" && report.status !== "reviewing") {
-    throw new CommunityDomainError(
-      "invalid_transition",
-      "Este reporte ya fue resuelto anteriormente.",
-    );
+  const reports = await loadPendingReportsForTarget(
+    database,
+    input.targetType,
+    input.targetId,
+  );
+  if (!reports.length) {
+    throw new CommunityDomainError("invalid_transition", "Este caso ya fue resuelto.");
   }
 
-  const targetType = report.targetType as ModerationTargetType;
   const scope = await resolveTargetScope(
     database,
     context.organizationId,
-    targetType,
-    report.targetId,
+    input.targetType,
+    input.targetId,
   );
   if (!isCohortInScope(isAdmin, context.viewer.staffedCohortIds, scope.cohortId)) {
     throw new AuthorizationDeniedError("moderation:manage");
   }
 
+  const ownedByOther = reports.some(
+    (report) => report.assignedToUserId && report.assignedToUserId !== input.actorUserId,
+  );
+  if (ownedByOther && !isAdmin) {
+    throw new CommunityDomainError(
+      "invalid_transition",
+      "Este caso lo está revisando otro moderador.",
+    );
+  }
+
+  const isComment = input.targetType === "comment";
   const defaultReasons: Record<ModerationDecision, string> = {
-    hide:
-      targetType === "comment"
-        ? "Comentario ocultado desde la cola de moderación"
-        : "Proyecto ocultado desde la cola de moderación",
-    remove:
-      targetType === "comment"
-        ? "Comentario eliminado por incumplir las normas"
-        : "Proyecto eliminado por incumplir las normas",
+    hide: isComment
+      ? "Comentario ocultado desde la cola de moderación"
+      : "Proyecto ocultado desde la cola de moderación",
+    remove: isComment
+      ? "Comentario eliminado por incumplir las normas"
+      : "Proyecto eliminado por incumplir las normas",
     dismiss: "Sin infracción detectada tras revisión",
   };
   const reasonText = input.note?.trim().slice(0, 500) || defaultReasons[input.decision];
@@ -886,7 +999,7 @@ export async function resolveModerationReport(input: {
   const actionName =
     input.decision === "dismiss"
       ? "report_dismissed"
-      : targetType === "comment"
+      : isComment
         ? input.decision === "hide"
           ? "comment_hidden"
           : "comment_removed"
@@ -895,58 +1008,44 @@ export async function resolveModerationReport(input: {
           : "content_removed";
 
   const now = new Date();
-  let closedCount = 1;
+  let closedCount = 0;
 
   await database.transaction(async (tx) => {
-    if (input.decision === "hide" || input.decision === "remove") {
-      if (targetType === "comment") {
-        await tx
-          .update(galleryComments)
-          .set({
-            moderationStatus: input.decision === "hide" ? "hidden" : "removed",
-            updatedAt: now,
-          })
-          .where(eq(galleryComments.id, report.targetId));
-      }
-
-      // Close this report plus any sibling open/reviewing reports for the same target
-      const updated = await tx
-        .update(contentReports)
-        .set({
-          status: nextReportStatus,
-          assignedToUserId: input.actorUserId,
-          resolution: resolutionValue,
-          resolvedAt: now,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(contentReports.targetType, targetType),
-            eq(contentReports.targetId, report.targetId),
-            or(eq(contentReports.status, "open"), eq(contentReports.status, "reviewing")),
-          ),
-        )
-        .returning({ id: contentReports.id });
-      closedCount = Math.max(1, updated.length);
-    } else {
+    if (isComment && input.decision !== "dismiss") {
       await tx
-        .update(contentReports)
+        .update(galleryComments)
         .set({
-          status: nextReportStatus,
-          assignedToUserId: input.actorUserId,
-          resolution: resolutionValue,
-          resolvedAt: now,
+          moderationStatus: input.decision === "hide" ? "hidden" : "removed",
           updatedAt: now,
         })
-        .where(eq(contentReports.id, report.id));
+        .where(eq(galleryComments.id, input.targetId));
     }
 
+    const updated = await tx
+      .update(contentReports)
+      .set({
+        status: nextReportStatus,
+        assignedToUserId: input.actorUserId,
+        resolution: resolutionValue,
+        resolvedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(contentReports.targetType, input.targetType),
+          eq(contentReports.targetId, input.targetId),
+          or(eq(contentReports.status, "open"), eq(contentReports.status, "reviewing")),
+        ),
+      )
+      .returning({ id: contentReports.id });
+    closedCount = updated.length;
+
     await tx.insert(moderationActions).values({
-      reportId: report.id,
+      reportId: reports[0]?.id ?? null,
       actorUserId: input.actorUserId,
       action: actionName,
-      targetType,
-      targetId: report.targetId,
+      targetType: input.targetType,
+      targetId: input.targetId,
       reason: reasonText,
       createdAt: now,
     });
@@ -1040,26 +1139,12 @@ export async function reportGalleryComment(input: {
     );
   }
 
-  const subMap = await loadSubmissionMetaMap(database, context.organizationId, [
-    comment.submissionId,
-  ]);
-  const sub = subMap.get(comment.submissionId);
-  if (!sub) throw new ResourceNotFoundError("Gallery submission");
-
-  const access = decideGalleryAccess(
-    context.viewer,
-    {
-      id: sub.id,
-      ownerId: sub.ownerId,
-      cohortIds: sub.cohortId ? [sub.cohortId] : [],
-      visibility: "verified_users",
-      moderationStatus: "visible",
-      published: true,
-      rubricVersionId: "v1",
-      rubricCriterionIds: [],
-    },
-    context.flags,
-  );
+  // Use the real submission entry (visibility, publication, moderation state)
+  // so comments on hidden, unpublished or other-cohort projects can't be reported.
+  const gallery = new DrizzleGalleryRepository(context.organizationId, database);
+  const entry = await gallery.findById(comment.submissionId);
+  if (!entry) throw new ResourceNotFoundError("Gallery submission");
+  const access = decideGalleryAccess(context.viewer, entry, context.flags);
   if (!access.allowed) {
     throw new AuthorizationDeniedError("gallery:read");
   }
