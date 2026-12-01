@@ -43,17 +43,28 @@ export function galleryAccentForId(id: string): GalleryAccent {
   return accents[hash] ?? "yellow";
 }
 
+export type GallerySortOrder = "recientes" | "creidos" | "comentados";
+
 export function filterGalleryEntries(
   entries: readonly GalleryListItem[],
-  query: { buscar?: string },
+  query: { buscar?: string; orden?: string },
 ): GalleryListItem[] {
   const search = query.buscar?.trim().toLocaleLowerCase("es-MX") ?? "";
-  if (!search) return [...entries];
-  return entries.filter(
-    (entry) =>
-      entry.title.toLocaleLowerCase("es-MX").includes(search) ||
-      entry.author.toLocaleLowerCase("es-MX").includes(search),
-  );
+  const filtered = search
+    ? entries.filter(
+        (entry) =>
+          entry.title.toLocaleLowerCase("es-MX").includes(search) ||
+          entry.author.toLocaleLowerCase("es-MX").includes(search),
+      )
+    : [...entries];
+
+  if (query.orden === "creidos") {
+    return filtered.sort((a, b) => b.starCount - a.starCount);
+  }
+  if (query.orden === "comentados") {
+    return filtered.sort((a, b) => b.commentCount - a.commentCount);
+  }
+  return filtered;
 }
 
 export function mapGalleryEntriesToCards(

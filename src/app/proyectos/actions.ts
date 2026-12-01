@@ -31,6 +31,7 @@ export async function submitProjectAction(
       commitSha: String(formData.get("commitSha") ?? ""),
       deploymentUrl: String(formData.get("deploymentUrl") ?? ""),
       reflection: String(formData.get("reflection") ?? ""),
+      brandColor: String(formData.get("brandColor") ?? ""),
     });
     revalidatePath("/dashboard");
     revalidatePath("/programa");

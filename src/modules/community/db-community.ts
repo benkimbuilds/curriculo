@@ -6,8 +6,12 @@ import {
   cohorts,
   enrollments,
   featureFlags,
+  galleryBookmarks,
   galleryComments,
+  galleryCommentLikes,
   galleryStars,
+  galleryUpdates,
+  galleryUpdateLikes,
   moderationActions,
   organizations,
   peerFeedback,
@@ -43,6 +47,12 @@ import type {
 import { CommunityDomainError } from "./types";
 import { decideGalleryAccess } from "./visibility";
 
+export interface AuthorSocialLinks {
+  linkedin: string | null;
+  x: string | null;
+  instagram: string | null;
+}
+
 export interface GalleryListItem {
   id: string;
   title: string;
@@ -50,25 +60,50 @@ export interface GalleryListItem {
   author: string;
   authorBio: string | null;
   authorGithubUsername: string | null;
+  authorSocialLinks?: AuthorSocialLinks;
   week: number;
   description: string;
   technology: string;
+  brandColor?: string | null;
   isDemo: boolean;
   reviewCount: number;
   starCount: number;
   commentCount: number;
   viewerHasStarred: boolean;
+  viewerHasBookmarked: boolean;
   visibility: GalleryEntry["visibility"];
 }
 
 export interface GalleryCommentView {
   id: string;
+  updateId: string | null;
   body: string;
   createdAt: Date;
   authorId: string;
   authorName: string;
   canDelete: boolean;
+  likeCount: number;
+  viewerHasLiked: boolean;
 }
+
+export interface GalleryFeedItemView {
+  id: string;
+  kind: "launch" | "milestone";
+  title: string;
+  body: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  likeCount: number;
+  viewerHasLiked: boolean;
+  comments: readonly GalleryCommentView[];
+}
+
+export type GalleryProjectMediaItem = {
+  url: string;
+  kind: "image" | "video";
+  device: "web" | "mobile";
+  caption?: string;
+};
 
 export interface GalleryProjectDetail extends GalleryListItem {
   ownerId: string;
@@ -78,6 +113,8 @@ export interface GalleryProjectDetail extends GalleryListItem {
   submittedAt: Date;
   rubricVersionId: string;
   rubricCriteria: readonly { id: string; title: string; description: string }[];
+  media: readonly GalleryProjectMediaItem[];
+  feedItems: readonly GalleryFeedItemView[];
   feedback: readonly PeerFeedback[];
   comments: readonly GalleryCommentView[];
 }
@@ -114,6 +151,96 @@ function projectMetadata(projectId: string) {
         rubricVersionId: "unknown-rubric",
         rubricCriteria: [],
       };
+}
+
+function isSafeMediaUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("/")
+  );
+}
+
+function inferMediaKind(url: string, explicitKind: unknown): "image" | "video" {
+  if (explicitKind === "video") return "video";
+  if (explicitKind === "image") return "image";
+  const lower = url.toLowerCase();
+  if (
+    lower.includes("youtube.com/watch") ||
+    lower.includes("youtu.be/") ||
+    lower.includes("vimeo.com/") ||
+    lower.includes("loom.com/share/") ||
+    /\.(mp4|webm|mov)(\?|$)/.test(lower)
+  ) {
+    return "video";
+  }
+  return "image";
+}
+
+const DEMO_FALLBACK_MEDIA: readonly GalleryProjectMediaItem[] = [
+  {
+    url: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80",
+    kind: "image",
+    device: "web",
+    caption: "Vista principal web",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=600&q=80",
+    kind: "image",
+    device: "mobile",
+    caption: "Vista móvil",
+  },
+  {
+    url: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80",
+    kind: "image",
+    device: "web",
+    caption: "Panel de reseñas",
+  },
+];
+
+function extractMediaFromSnapshot(
+  snapshot: Record<string, unknown>,
+): GalleryProjectMediaItem[] {
+  const rawList = Array.isArray(snapshot.media)
+    ? snapshot.media
+    : Array.isArray(snapshot.screenshots)
+      ? snapshot.screenshots
+      : [];
+  const items: GalleryProjectMediaItem[] = [];
+  for (const entry of rawList) {
+    if (typeof entry === "string" && isSafeMediaUrl(entry)) {
+      items.push({
+        url: entry.trim(),
+        kind: inferMediaKind(entry, undefined),
+        device: "web",
+      });
+      continue;
+    }
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      if (typeof record.url !== "string" || !isSafeMediaUrl(record.url)) continue;
+      items.push({
+        url: record.url.trim(),
+        kind: inferMediaKind(record.url, record.kind),
+        device: record.device === "mobile" ? "mobile" : "web",
+        caption: typeof record.caption === "string" ? record.caption.trim() : undefined,
+      });
+    }
+  }
+  if (items.length === 0 && snapshot.isDemo === true) {
+    return [...DEMO_FALLBACK_MEDIA];
+  }
+  return [
+    ...items.filter((item) => item.kind === "video"),
+    ...items.filter((item) => item.kind !== "video"),
+  ];
+}
+
+function extractBrandColor(snapshot: Record<string, unknown>): string | null {
+  if (typeof snapshot.brandColor !== "string") return null;
+  const trimmed = snapshot.brandColor.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : null;
 }
 
 function extractRubricVersion(snapshot: Record<string, unknown>, fallback: string): string {
@@ -282,6 +409,10 @@ type SubmissionGalleryRow = {
   ownerIsMinor: boolean | null;
   bio: string | null;
   githubUsername: string | null;
+  linkedinUrl: string | null;
+  xHandle: string | null;
+  instagramHandle: string | null;
+  showSocialLinks: boolean | null;
 };
 
 async function loadSubmissionRows(
@@ -313,6 +444,10 @@ async function loadSubmissionRows(
       ownerIsMinor: profiles.isMinor,
       bio: profiles.bio,
       githubUsername: profiles.githubUsername,
+      linkedinUrl: profiles.linkedinUrl,
+      xHandle: profiles.xHandle,
+      instagramHandle: profiles.instagramHandle,
+      showSocialLinks: profiles.showSocialLinks,
     })
     .from(submissions)
     .innerJoin(enrollments, eq(enrollments.id, submissions.enrollmentId))
@@ -373,12 +508,28 @@ function toGalleryEntry(
 function publicAuthorProfile(row: SubmissionGalleryRow): {
   authorBio: string | null;
   authorGithubUsername: string | null;
+  authorSocialLinks: AuthorSocialLinks;
 } {
+  const emptySocials: AuthorSocialLinks = { linkedin: null, x: null, instagram: null };
   const visible = row.profileVisible === true && row.ownerIsMinor === false;
-  if (!visible) return { authorBio: null, authorGithubUsername: null };
+  if (!visible) {
+    return { authorBio: null, authorGithubUsername: null, authorSocialLinks: emptySocials };
+  }
   const bio = row.bio?.trim() || null;
   const githubUsername = row.githubUsername?.trim() || null;
-  return { authorBio: bio, authorGithubUsername: githubUsername };
+  if (row.showSocialLinks !== true) {
+    return { authorBio: bio, authorGithubUsername: githubUsername, authorSocialLinks: emptySocials };
+  }
+  const linkedin = row.linkedinUrl?.trim() || null;
+  const x = row.xHandle?.trim() ? `https://x.com/${row.xHandle.trim().replace(/^@/, "")}` : null;
+  const instagram = row.instagramHandle?.trim()
+    ? `https://instagram.com/${row.instagramHandle.trim().replace(/^@/, "")}`
+    : null;
+  return {
+    authorBio: bio,
+    authorGithubUsername: githubUsername,
+    authorSocialLinks: { linkedin, x, instagram },
+  };
 }
 
 async function loadEngagementForSubmissions(
@@ -389,13 +540,17 @@ async function loadEngagementForSubmissions(
   starCounts: Map<string, number>;
   commentCounts: Map<string, number>;
   starredByViewer: Set<string>;
+  bookmarkedByViewer: Set<string>;
 }> {
   const starCounts = new Map<string, number>();
   const commentCounts = new Map<string, number>();
   const starredByViewer = new Set<string>();
-  if (!submissionIds.length) return { starCounts, commentCounts, starredByViewer };
+  const bookmarkedByViewer = new Set<string>();
+  if (!submissionIds.length) {
+    return { starCounts, commentCounts, starredByViewer, bookmarkedByViewer };
+  }
 
-  const [starRows, commentRows, viewerStars] = await Promise.all([
+  const [starRows, commentRows, viewerStars, viewerBookmarks] = await Promise.all([
     database
       .select({
         submissionId: galleryStars.submissionId,
@@ -428,12 +583,24 @@ async function loadEngagementForSubmissions(
             ),
           )
       : Promise.resolve([] as { submissionId: string }[]),
+    viewerId
+      ? database
+          .select({ submissionId: galleryBookmarks.submissionId })
+          .from(galleryBookmarks)
+          .where(
+            and(
+              inArray(galleryBookmarks.submissionId, [...submissionIds]),
+              eq(galleryBookmarks.userId, viewerId),
+            ),
+          )
+      : Promise.resolve([] as { submissionId: string }[]),
   ]);
 
   for (const row of starRows) starCounts.set(row.submissionId, Number(row.count));
   for (const row of commentRows) commentCounts.set(row.submissionId, Number(row.count));
   for (const row of viewerStars) starredByViewer.add(row.submissionId);
-  return { starCounts, commentCounts, starredByViewer };
+  for (const row of viewerBookmarks) bookmarkedByViewer.add(row.submissionId);
+  return { starCounts, commentCounts, starredByViewer, bookmarkedByViewer };
 }
 
 function assertCommentBody(raw: string): string {
@@ -651,6 +818,7 @@ export async function listGalleryForViewer(
         author: row.chosenName || row.accountName,
         authorBio: authorProfile.authorBio,
         authorGithubUsername: authorProfile.authorGithubUsername,
+      authorSocialLinks: authorProfile.authorSocialLinks,
         week: metadata.week,
         description: metadata.description,
         technology: metadata.technology,
@@ -659,6 +827,7 @@ export async function listGalleryForViewer(
         starCount: engagement.starCounts.get(row.id) ?? 0,
         commentCount: engagement.commentCounts.get(row.id) ?? 0,
         viewerHasStarred: engagement.starredByViewer.has(row.id),
+        viewerHasBookmarked: engagement.bookmarkedByViewer.has(row.id),
         visibility: toGalleryEntry(row, moderation.get(row.id) ?? "visible").visibility,
       };
     }),
@@ -691,27 +860,17 @@ export async function getGalleryProjectForViewer(
   const metadata = galleryDisplayFromSnapshot(row.projectId, row.snapshot);
   const authorProfile = publicAuthorProfile(row);
   const engagement = await loadEngagementForSubmissions(database, [submissionId], userId);
-  const commentRows = await database
-    .select({
-      id: galleryComments.id,
-      body: galleryComments.body,
-      createdAt: galleryComments.createdAt,
-      authorId: galleryComments.authorUserId,
-      chosenName: profiles.chosenName,
-      accountName: user.name,
-      profileVisible: profiles.profileVisible,
-      isMinor: profiles.isMinor,
-    })
-    .from(galleryComments)
-    .innerJoin(user, eq(user.id, galleryComments.authorUserId))
-    .leftJoin(profiles, eq(profiles.userId, galleryComments.authorUserId))
-    .where(
-      and(
-        eq(galleryComments.submissionId, submissionId),
-        eq(galleryComments.moderationStatus, "visible"),
-      ),
-    )
-    .orderBy(asc(galleryComments.createdAt));
+  const authorName = row.chosenName || row.accountName;
+  const comments = await loadVisibleComments(database, submissionId, userId);
+  const feedItems = await loadProjectFeed(
+    database,
+    submissionId,
+    authorName,
+    metadata.title,
+    row.submittedAt,
+    comments,
+    userId,
+  );
   return {
     enabled: true,
     project: {
@@ -719,17 +878,20 @@ export async function getGalleryProjectForViewer(
       ownerId: row.ownerId,
       title: metadata.title,
       tagline: metadata.tagline,
-      author: row.chosenName || row.accountName,
+      author: authorName,
       authorBio: authorProfile.authorBio,
       authorGithubUsername: authorProfile.authorGithubUsername,
+      authorSocialLinks: authorProfile.authorSocialLinks,
       week: metadata.week,
       description: metadata.description,
       technology: metadata.technology,
+      brandColor: extractBrandColor(row.snapshot),
       isDemo: metadata.isDemo,
       reviewCount: storedFeedback.length,
       starCount: engagement.starCounts.get(row.id) ?? 0,
       commentCount: engagement.commentCounts.get(row.id) ?? 0,
       viewerHasStarred: engagement.starredByViewer.has(row.id),
+      viewerHasBookmarked: engagement.bookmarkedByViewer.has(row.id),
       visibility: entry.visibility,
       repositoryUrl: row.repositoryUrl,
       deploymentUrl: row.deploymentUrl,
@@ -737,23 +899,13 @@ export async function getGalleryProjectForViewer(
       submittedAt: row.submittedAt,
       rubricVersionId: entry.rubricVersionId,
       rubricCriteria: metadata.rubricCriteria,
+      media: extractMediaFromSnapshot(row.snapshot),
+      feedItems,
       feedback: storedFeedback.flatMap((item) => {
         const parsed = parseFeedback(item);
         return parsed ? [parsed] : [];
       }),
-      comments: commentRows.map((comment) => {
-        const identityVisible = comment.profileVisible === true && comment.isMinor === false;
-        return {
-          id: comment.id,
-          body: comment.body,
-          createdAt: comment.createdAt,
-          authorId: comment.authorId,
-          authorName: identityVisible
-            ? comment.chosenName || comment.accountName
-            : "Miembro verificado",
-          canDelete: comment.authorId === userId,
-        };
-      }),
+      comments,
     },
   };
 }
@@ -775,6 +927,7 @@ function mapListItem(
     starCounts: Map<string, number>;
     commentCounts: Map<string, number>;
     starredByViewer: Set<string>;
+    bookmarkedByViewer: Set<string>;
   },
   reviewCount = 0,
 ): GalleryListItem {
@@ -795,8 +948,77 @@ function mapListItem(
     starCount: engagement.starCounts.get(row.id) ?? 0,
     commentCount: engagement.commentCounts.get(row.id) ?? 0,
     viewerHasStarred: engagement.starredByViewer.has(row.id),
+    viewerHasBookmarked: engagement.bookmarkedByViewer.has(row.id),
     visibility: toGalleryEntry(row, moderationStatus).visibility,
   };
+}
+
+async function loadCommentLikeStats(
+  database: Database,
+  commentIds: readonly string[],
+  viewerId?: string,
+): Promise<{ counts: Map<string, number>; viewerLiked: Set<string> }> {
+  const counts = new Map<string, number>();
+  const viewerLiked = new Set<string>();
+  if (!commentIds.length) return { counts, viewerLiked };
+  const [countRows, viewerRows] = await Promise.all([
+    database
+      .select({
+        commentId: galleryCommentLikes.commentId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(galleryCommentLikes)
+      .where(inArray(galleryCommentLikes.commentId, [...commentIds]))
+      .groupBy(galleryCommentLikes.commentId),
+    viewerId
+      ? database
+          .select({ commentId: galleryCommentLikes.commentId })
+          .from(galleryCommentLikes)
+          .where(
+            and(
+              inArray(galleryCommentLikes.commentId, [...commentIds]),
+              eq(galleryCommentLikes.userId, viewerId),
+            ),
+          )
+      : Promise.resolve([] as { commentId: string }[]),
+  ]);
+  for (const row of countRows) counts.set(row.commentId, row.count);
+  for (const row of viewerRows) viewerLiked.add(row.commentId);
+  return { counts, viewerLiked };
+}
+
+async function loadUpdateLikeStats(
+  database: Database,
+  updateIds: readonly string[],
+  viewerId?: string,
+): Promise<{ counts: Map<string, number>; viewerLiked: Set<string> }> {
+  const counts = new Map<string, number>();
+  const viewerLiked = new Set<string>();
+  if (!updateIds.length) return { counts, viewerLiked };
+  const [countRows, viewerRows] = await Promise.all([
+    database
+      .select({
+        updateId: galleryUpdateLikes.updateId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(galleryUpdateLikes)
+      .where(inArray(galleryUpdateLikes.updateId, [...updateIds]))
+      .groupBy(galleryUpdateLikes.updateId),
+    viewerId
+      ? database
+          .select({ updateId: galleryUpdateLikes.updateId })
+          .from(galleryUpdateLikes)
+          .where(
+            and(
+              inArray(galleryUpdateLikes.updateId, [...updateIds]),
+              eq(galleryUpdateLikes.userId, viewerId),
+            ),
+          )
+      : Promise.resolve([] as { updateId: string }[]),
+  ]);
+  for (const row of countRows) counts.set(row.updateId, row.count);
+  for (const row of viewerRows) viewerLiked.add(row.updateId);
+  return { counts, viewerLiked };
 }
 
 async function loadVisibleComments(
@@ -807,6 +1029,7 @@ async function loadVisibleComments(
   const commentRows = await database
     .select({
       id: galleryComments.id,
+      updateId: galleryComments.updateId,
       body: galleryComments.body,
       createdAt: galleryComments.createdAt,
       authorId: galleryComments.authorUserId,
@@ -826,10 +1049,17 @@ async function loadVisibleComments(
     )
     .orderBy(asc(galleryComments.createdAt));
 
+  const likes = await loadCommentLikeStats(
+    database,
+    commentRows.map((comment) => comment.id),
+    viewerId,
+  );
+
   return commentRows.map((comment) => {
     const identityVisible = comment.profileVisible === true && comment.isMinor === false;
     return {
       id: comment.id,
+      updateId: comment.updateId ?? null,
       body: comment.body,
       createdAt: comment.createdAt,
       authorId: comment.authorId,
@@ -837,9 +1067,82 @@ async function loadVisibleComments(
         ? comment.chosenName || comment.accountName
         : "Miembro verificado",
       canDelete: Boolean(viewerId && comment.authorId === viewerId),
+      likeCount: likes.counts.get(comment.id) ?? 0,
+      viewerHasLiked: likes.viewerLiked.has(comment.id),
     };
   });
 }
+
+async function loadProjectFeed(
+  database: Database,
+  submissionId: string,
+  authorName: string,
+  projectTitle: string,
+  submittedAt: Date,
+  comments: readonly GalleryCommentView[],
+  viewerId?: string,
+): Promise<GalleryFeedItemView[]> {
+  const rows = await database
+    .select({
+      id: galleryUpdates.id,
+      kind: galleryUpdates.kind,
+      title: galleryUpdates.title,
+      body: galleryUpdates.body,
+      createdAt: galleryUpdates.createdAt,
+      updatedAt: galleryUpdates.updatedAt,
+    })
+    .from(galleryUpdates)
+    .where(eq(galleryUpdates.submissionId, submissionId))
+    .orderBy(desc(galleryUpdates.createdAt));
+
+  const milestones = rows.filter((row) => row.kind !== "launch");
+  const launchRow = rows.find((row) => row.kind === "launch");
+  const launchId = launchRow?.id ?? "launch";
+
+  const likes = await loadUpdateLikeStats(
+    database,
+    rows.map((row) => row.id),
+    viewerId,
+  );
+
+  const commentsByUpdate = new Map<string, GalleryCommentView[]>();
+  for (const comment of comments) {
+    const targetId = comment.updateId ?? launchId;
+    const bucket = commentsByUpdate.get(targetId);
+    if (bucket) {
+      bucket.push(comment);
+    } else {
+      commentsByUpdate.set(targetId, [comment]);
+    }
+  }
+
+  const ordered: GalleryFeedItemView[] = milestones.map((item) => ({
+    id: item.id,
+    kind: "milestone",
+    title: item.title,
+    body: item.body ?? null,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    likeCount: likes.counts.get(item.id) ?? 0,
+    viewerHasLiked: likes.viewerLiked.has(item.id),
+    comments: commentsByUpdate.get(item.id) ?? [],
+  }));
+
+  ordered.push({
+    id: launchId,
+    kind: "launch",
+    title: launchRow?.title ?? `${authorName} lanzó ${projectTitle}`,
+    body: launchRow?.body ?? null,
+    createdAt: launchRow?.createdAt ?? submittedAt,
+    updatedAt: launchRow?.updatedAt ?? submittedAt,
+    likeCount: launchRow ? (likes.counts.get(launchRow.id) ?? 0) : 0,
+    viewerHasLiked: launchRow ? likes.viewerLiked.has(launchRow.id) : false,
+    comments: commentsByUpdate.get(launchId) ?? [],
+  });
+
+  return ordered;
+}
+
 
 export async function listPublicGalleryProjects(
   database: Database = db,
@@ -881,7 +1184,16 @@ export async function getPublicGalleryProject(
   const metadata = galleryDisplayFromSnapshot(row.projectId, row.snapshot);
   const authorProfile = publicAuthorProfile(row);
   const engagement = await loadEngagementForSubmissions(database, [submissionId]);
+  const authorName = row.chosenName || row.accountName;
   const comments = await loadVisibleComments(database, submissionId);
+  const feedItems = await loadProjectFeed(
+    database,
+    submissionId,
+    authorName,
+    metadata.title,
+    row.submittedAt,
+    comments,
+  );
 
   return {
     project: {
@@ -889,17 +1201,20 @@ export async function getPublicGalleryProject(
       ownerId: row.ownerId,
       title: metadata.title,
       tagline: metadata.tagline,
-      author: row.chosenName || row.accountName,
+      author: authorName,
       authorBio: authorProfile.authorBio,
       authorGithubUsername: authorProfile.authorGithubUsername,
+      authorSocialLinks: authorProfile.authorSocialLinks,
       week: metadata.week,
       description: metadata.description,
       technology: metadata.technology,
+      brandColor: extractBrandColor(row.snapshot),
       isDemo: metadata.isDemo,
       reviewCount: 0,
       starCount: engagement.starCounts.get(row.id) ?? 0,
       commentCount: engagement.commentCounts.get(row.id) ?? 0,
       viewerHasStarred: false,
+      viewerHasBookmarked: false,
       visibility: entry.visibility,
       repositoryUrl: row.repositoryUrl,
       deploymentUrl: row.deploymentUrl,
@@ -907,10 +1222,45 @@ export async function getPublicGalleryProject(
       submittedAt: row.submittedAt,
       rubricVersionId: entry.rubricVersionId,
       rubricCriteria: metadata.rubricCriteria,
+      media: extractMediaFromSnapshot(row.snapshot),
+      feedItems,
       feedback: [],
       comments,
     },
   };
+}
+
+export async function toggleGalleryBookmark(
+  userId: string,
+  submissionId: string,
+  database: Database = db,
+): Promise<{ bookmarked: boolean }> {
+  const context = await requireCommunityContext(userId, "gallery:read", database);
+  if (!context.flags.galleryEnabled) {
+    throw new CommunityDomainError("feature_disabled", "Gallery disabled");
+  }
+  if (!context.viewer.emailVerified) {
+    throw new AuthorizationDeniedError("gallery:interact");
+  }
+  const [row] = await loadSubmissionRows(database, context.organizationId, [submissionId]);
+  if (!row) throw new ResourceNotFoundError("Gallery project");
+  const moderation = await loadModerationByTarget(database, [submissionId]);
+  const entry = toGalleryEntry(row, moderation.get(row.id) ?? "visible");
+  if (!decideGalleryAccess(context.viewer, entry, context.flags).allowed) {
+    throw new AuthorizationDeniedError("gallery:read");
+  }
+  const removed = await database
+    .delete(galleryBookmarks)
+    .where(and(eq(galleryBookmarks.submissionId, submissionId), eq(galleryBookmarks.userId, userId)))
+    .returning({ submissionId: galleryBookmarks.submissionId });
+  if (removed.length > 0) {
+    return { bookmarked: false };
+  }
+  await database
+    .insert(galleryBookmarks)
+    .values({ submissionId, userId })
+    .onConflictDoNothing();
+  return { bookmarked: true };
 }
 
 export async function toggleGalleryStar(
@@ -950,11 +1300,108 @@ export async function toggleGalleryStar(
   return { starred: true };
 }
 
+async function ensureLaunchUpdateId(
+  database: Database,
+  row: SubmissionGalleryRow,
+): Promise<string> {
+  const [existing] = await database
+    .select({ id: galleryUpdates.id })
+    .from(galleryUpdates)
+    .where(and(eq(galleryUpdates.submissionId, row.id), eq(galleryUpdates.kind, "launch")))
+    .limit(1);
+  if (existing) return existing.id;
+
+  const metadata = galleryDisplayFromSnapshot(row.projectId, row.snapshot);
+  const authorName = (row.chosenName || row.accountName).trim();
+  const id = crypto.randomUUID();
+  await database.insert(galleryUpdates).values({
+    id,
+    submissionId: row.id,
+    authorUserId: row.ownerId,
+    kind: "launch",
+    title: `${authorName} lanzó ${metadata.title}`.slice(0, 160),
+    body: null,
+    createdAt: row.submittedAt,
+    updatedAt: row.submittedAt,
+  });
+  return id;
+}
+
+export async function createGalleryUpdate(
+  userId: string,
+  submissionId: string,
+  input: { title: string; body?: string | null },
+  database: Database = db,
+): Promise<{ id: string }> {
+  const context = await requireCommunityContext(userId, "gallery:read", database);
+  if (!context.flags.galleryEnabled) {
+    throw new CommunityDomainError("feature_disabled", "Gallery disabled");
+  }
+  const [row] = await loadSubmissionRows(database, context.organizationId, [submissionId]);
+  if (!row) throw new ResourceNotFoundError("Gallery project");
+  if (row.ownerId !== userId) {
+    throw new AuthorizationDeniedError("gallery:update-create");
+  }
+  const title = input.title.trim();
+  if (title.length < 3 || title.length > 160) {
+    throw new CommunityDomainError("invalid_feedback", "UPDATE_TITLE_LENGTH");
+  }
+  const rawBody = input.body?.trim() ?? "";
+  if (rawBody.length > 1000) {
+    throw new CommunityDomainError("invalid_feedback", "UPDATE_BODY_LENGTH");
+  }
+  const id = crypto.randomUUID();
+  await database.insert(galleryUpdates).values({
+    id,
+    submissionId,
+    authorUserId: userId,
+    kind: "milestone",
+    title,
+    body: rawBody.length > 0 ? rawBody : null,
+  });
+  return { id };
+}
+
+export async function editGalleryUpdate(
+  userId: string,
+  updateId: string,
+  input: { title: string; body?: string | null },
+  database: Database = db,
+): Promise<{ submissionId: string }> {
+  const [existing] = await database
+    .select()
+    .from(galleryUpdates)
+    .where(eq(galleryUpdates.id, updateId))
+    .limit(1);
+  if (!existing) throw new ResourceNotFoundError("Gallery update");
+  if (existing.authorUserId !== userId || existing.kind !== "milestone") {
+    throw new AuthorizationDeniedError("gallery:update-edit");
+  }
+  const title = input.title.trim();
+  if (title.length < 3 || title.length > 160) {
+    throw new CommunityDomainError("invalid_feedback", "UPDATE_TITLE_LENGTH");
+  }
+  const rawBody = input.body?.trim() ?? "";
+  if (rawBody.length > 1000) {
+    throw new CommunityDomainError("invalid_feedback", "UPDATE_BODY_LENGTH");
+  }
+  await database
+    .update(galleryUpdates)
+    .set({
+      title,
+      body: rawBody.length > 0 ? rawBody : null,
+      updatedAt: new Date(),
+    })
+    .where(eq(galleryUpdates.id, updateId));
+  return { submissionId: existing.submissionId };
+}
+
 export async function createGalleryComment(
   userId: string,
   submissionId: string,
   rawBody: string,
   database: Database = db,
+  rawUpdateId?: string | null,
 ): Promise<{ id: string }> {
   const context = await requireCommunityContext(userId, "gallery:read", database);
   if (!context.flags.galleryEnabled) {
@@ -971,6 +1418,22 @@ export async function createGalleryComment(
   if (!decideGalleryAccess(context.viewer, entry, context.flags).allowed) {
     throw new AuthorizationDeniedError("gallery:read");
   }
+
+  let resolvedUpdateId: string | null = null;
+  if (!rawUpdateId || rawUpdateId === "launch") {
+    resolvedUpdateId = await ensureLaunchUpdateId(database, row);
+  } else {
+    const [targetUpdate] = await database
+      .select({ id: galleryUpdates.id })
+      .from(galleryUpdates)
+      .where(and(eq(galleryUpdates.id, rawUpdateId), eq(galleryUpdates.submissionId, submissionId)))
+      .limit(1);
+    if (!targetUpdate) {
+      throw new ResourceNotFoundError("Gallery update");
+    }
+    resolvedUpdateId = targetUpdate.id;
+  }
+
   const recent = await database
     .select({ id: galleryComments.id, body: galleryComments.body, createdAt: galleryComments.createdAt })
     .from(galleryComments)
@@ -994,11 +1457,113 @@ export async function createGalleryComment(
   await database.insert(galleryComments).values({
     id,
     submissionId,
+    updateId: resolvedUpdateId,
     authorUserId: userId,
     body,
     moderationStatus: "visible",
   });
   return { id };
+}
+
+export async function toggleGalleryCommentLike(
+  userId: string,
+  commentId: string,
+  database: Database = db,
+): Promise<{ liked: boolean; submissionId: string }> {
+  const [comment] = await database
+    .select({
+      id: galleryComments.id,
+      submissionId: galleryComments.submissionId,
+      authorUserId: galleryComments.authorUserId,
+      moderationStatus: galleryComments.moderationStatus,
+    })
+    .from(galleryComments)
+    .where(eq(galleryComments.id, commentId))
+    .limit(1);
+  if (!comment || comment.moderationStatus !== "visible") {
+    throw new ResourceNotFoundError("Comment");
+  }
+  const context = await requireCommunityContext(userId, "gallery:read", database);
+  if (!context.flags.galleryEnabled) {
+    throw new CommunityDomainError("feature_disabled", "Gallery disabled");
+  }
+  if (!context.viewer.emailVerified) {
+    throw new AuthorizationDeniedError("gallery:interact");
+  }
+  const [row] = await loadSubmissionRows(database, context.organizationId, [comment.submissionId]);
+  if (!row) throw new ResourceNotFoundError("Gallery project");
+  const moderation = await loadModerationByTarget(database, [comment.submissionId]);
+  const entry = toGalleryEntry(row, moderation.get(row.id) ?? "visible");
+  if (!decideGalleryAccess(context.viewer, entry, context.flags).allowed) {
+    throw new AuthorizationDeniedError("gallery:read");
+  }
+  if (comment.authorUserId === userId) {
+    throw new CommunityDomainError("forbidden", "OWN_COMMENT_LIKE");
+  }
+
+  const removed = await database
+    .delete(galleryCommentLikes)
+    .where(
+      and(eq(galleryCommentLikes.commentId, commentId), eq(galleryCommentLikes.userId, userId)),
+    )
+    .returning({ commentId: galleryCommentLikes.commentId });
+  if (removed.length > 0) {
+    return { liked: false, submissionId: comment.submissionId };
+  }
+  await database
+    .insert(galleryCommentLikes)
+    .values({ commentId, userId })
+    .onConflictDoNothing();
+  return { liked: true, submissionId: comment.submissionId };
+}
+
+export async function toggleGalleryUpdateLike(
+  userId: string,
+  submissionId: string,
+  updateId: string,
+  database: Database = db,
+): Promise<{ liked: boolean }> {
+  const context = await requireCommunityContext(userId, "gallery:read", database);
+  if (!context.flags.galleryEnabled) {
+    throw new CommunityDomainError("feature_disabled", "Gallery disabled");
+  }
+  if (!context.viewer.emailVerified) {
+    throw new AuthorizationDeniedError("gallery:interact");
+  }
+  const [row] = await loadSubmissionRows(database, context.organizationId, [submissionId]);
+  if (!row) throw new ResourceNotFoundError("Gallery project");
+  const moderation = await loadModerationByTarget(database, [submissionId]);
+  const entry = toGalleryEntry(row, moderation.get(row.id) ?? "visible");
+  if (!decideGalleryAccess(context.viewer, entry, context.flags).allowed) {
+    throw new AuthorizationDeniedError("gallery:read");
+  }
+
+  const resolvedUpdateId =
+    updateId === "launch" ? await ensureLaunchUpdateId(database, row) : updateId;
+  const [target] = await database
+    .select({ id: galleryUpdates.id, authorUserId: galleryUpdates.authorUserId })
+    .from(galleryUpdates)
+    .where(and(eq(galleryUpdates.id, resolvedUpdateId), eq(galleryUpdates.submissionId, submissionId)))
+    .limit(1);
+  if (!target) throw new ResourceNotFoundError("Gallery update");
+  if (target.authorUserId === userId) {
+    throw new CommunityDomainError("forbidden", "OWN_UPDATE_LIKE");
+  }
+
+  const removed = await database
+    .delete(galleryUpdateLikes)
+    .where(
+      and(eq(galleryUpdateLikes.updateId, resolvedUpdateId), eq(galleryUpdateLikes.userId, userId)),
+    )
+    .returning({ updateId: galleryUpdateLikes.updateId });
+  if (removed.length > 0) {
+    return { liked: false };
+  }
+  await database
+    .insert(galleryUpdateLikes)
+    .values({ updateId: resolvedUpdateId, userId })
+    .onConflictDoNothing();
+  return { liked: true };
 }
 
 export async function removeOwnGalleryComment(
