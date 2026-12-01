@@ -4,22 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 
 import { SidebarAccountFooter } from "./auth/account-menu";
-import { Compass, People, Shield } from "./icons";
 import { Logo } from "./logo";
 import { ProgramNavigation } from "./program-navigation";
-import {
-  SidebarComunidadIcon,
-  SidebarInicioIcon,
-  SidebarMentoriaIcon,
-  SidebarMisProyectosIcon,
-  SidebarPerfilIcon,
-  SidebarProgramaIcon,
-  SidebarResumenIcon,
-  SidebarUsuariosIcon,
-} from "./sidebar-icons";
+import { sidebarLinkIcons, type SidebarLinkIcon } from "./sidebar-link-icons";
 
 const preferenceKey = "ruta:sidebar-collapsed";
 const exactMatchRoutes = new Set(["/dashboard", "/staff", "/admin"]);
@@ -37,21 +27,7 @@ function isLinkActive(href: string, pathname: string): boolean {
 export type SidebarLink = {
   href: string;
   label: string;
-  icon: "book" | "compass" | "folder" | "grid" | "home" | "message" | "people" | "shield" | "summary" | "user" | "users";
-};
-
-const icons: Record<SidebarLink["icon"], ComponentType<{ className?: string }>> = {
-  book: SidebarProgramaIcon,
-  compass: Compass,
-  folder: SidebarMisProyectosIcon,
-  grid: SidebarComunidadIcon,
-  home: SidebarInicioIcon,
-  message: SidebarMentoriaIcon,
-  people: People,
-  shield: Shield,
-  summary: SidebarResumenIcon,
-  user: SidebarPerfilIcon,
-  users: SidebarUsuariosIcon,
+  icon: SidebarLinkIcon;
 };
 
 export function AppSidebar({
@@ -101,7 +77,7 @@ export function AppSidebar({
       </div>
       <nav aria-label={`Área de ${roleLabel.toLowerCase()}`} className="sidebar__nav">
         {links.map(({ href, label, icon }) => {
-          const Icon = icons[icon];
+          const Icon = sidebarLinkIcons[icon];
           const active = isLinkActive(href, pathname);
           return href === "/programa" ? (
             collapsed ? (

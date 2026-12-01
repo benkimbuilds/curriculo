@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
               "font-src 'self' data:",
               "style-src 'self' 'unsafe-inline'",
               `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+              "worker-src 'self'",
+              "manifest-src 'self'",
               "connect-src 'self' https:",
             ].join("; "),
           },

@@ -5,7 +5,7 @@ import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { CountPill } from "@/components/count-pill";
 import { ArrowRight, Check, Clock, GitBranch } from "@/components/icons";
-import { Avatar, ProgressBar, StatusPill } from "@/components/ui";
+import { Avatar, ProgressBar } from "@/components/ui";
 import { formatInvestedTime, getStudentActivitySummary } from "@/app/(app)/programa/student-activity";
 import { getStudentProgressSummary, isLessonComplete, isProjectComplete, loadStudentContext } from "@/app/(app)/programa/student-data";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
@@ -101,7 +101,7 @@ export default async function DashboardPage() {
           <section className="panel dashboard-home__courses">
             <div className="panel__header">
               <div>
-                <h2>Sesiones</h2>
+                <h2>Siguientes lecciones</h2>
               </div>
               <Link className="text-link" href="/programa">
                 Ver mapa <ArrowRight />
@@ -119,13 +119,13 @@ export default async function DashboardPage() {
                   <div className="course-progress-row__body">
                     <div className="course-progress-row__top">
                       <strong>{week.title}</strong>
-                      {isComplete ? (
-                        <StatusPill tone="good">Completada</StatusPill>
-                      ) : isCurrent ? (
-                        <StatusPill tone="warm">En curso</StatusPill>
-                      ) : (
-                        <StatusPill tone="neutral">Disponible</StatusPill>
-                      )}
+                      <span
+                        className={`program-week-card__status${
+                          isComplete ? " is-complete" : isCurrent ? " is-current" : " is-available"
+                        }`}
+                      >
+                        {isComplete ? "Completada" : isCurrent ? "En curso" : "Disponible"}
+                      </span>
                     </div>
                     <div className="course-progress-row__meta">
                       <span>
