@@ -169,6 +169,10 @@ export const profiles = pgTable("profiles", {
   chosenName: varchar("chosen_name", { length: 120 }),
   bio: text("bio"),
   githubUsername: varchar("github_username", { length: 80 }),
+  linkedinUrl: varchar("linkedin_url", { length: 200 }),
+  xHandle: varchar("x_handle", { length: 80 }),
+  instagramHandle: varchar("instagram_handle", { length: 80 }),
+  showSocialLinks: boolean("show_social_links").default(false).notNull(),
   locale: varchar("locale", { length: 10 }).default("es-MX").notNull(),
   isMinor: boolean("is_minor").default(true).notNull(),
   profileVisible: boolean("profile_visible").default(false).notNull(),
@@ -597,6 +601,56 @@ export const galleryStars = pgTable(
   ],
 );
 
+export const galleryBookmarks = pgTable(
+  "gallery_bookmarks",
+  {
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.submissionId, table.userId], name: "gallery_bookmarks_pk" }),
+    index("gallery_bookmarks_user_idx").on(table.userId, table.createdAt),
+    index("gallery_bookmarks_submission_idx").on(table.submissionId),
+  ],
+);
+
+export const galleryUpdates = pgTable(
+  "gallery_updates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 24 }).default("milestone").notNull(),
+    title: varchar("title", { length: 160 }).notNull(),
+    body: text("body"),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "gallery_updates_kind",
+      sql`${table.kind} in ('launch', 'milestone')`,
+    ),
+    check(
+      "gallery_updates_title_length",
+      sql`char_length(btrim(${table.title})) >= 3 and char_length(btrim(${table.title})) <= 160`,
+    ),
+    check(
+      "gallery_updates_body_length",
+      sql`${table.body} is null or char_length(btrim(${table.body})) <= 1000`,
+    ),
+    index("gallery_updates_submission_idx").on(table.submissionId, table.createdAt),
+  ],
+);
+
 export const galleryComments = pgTable(
   "gallery_comments",
   {
@@ -604,6 +658,7 @@ export const galleryComments = pgTable(
     submissionId: uuid("submission_id")
       .notNull()
       .references(() => submissions.id, { onDelete: "cascade" }),
+    updateId: uuid("update_id").references(() => galleryUpdates.id, { onDelete: "cascade" }),
     authorUserId: uuid("author_user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -625,6 +680,45 @@ export const galleryComments = pgTable(
       table.moderationStatus,
       table.createdAt,
     ),
+    index("gallery_comments_update_idx").on(
+      table.updateId,
+      table.moderationStatus,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const galleryCommentLikes = pgTable(
+  "gallery_comment_likes",
+  {
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => galleryComments.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.commentId, table.userId], name: "gallery_comment_likes_pk" }),
+    index("gallery_comment_likes_comment_idx").on(table.commentId),
+  ],
+);
+
+export const galleryUpdateLikes = pgTable(
+  "gallery_update_likes",
+  {
+    updateId: uuid("update_id")
+      .notNull()
+      .references(() => galleryUpdates.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.updateId, table.userId], name: "gallery_update_likes_pk" }),
+    index("gallery_update_likes_update_idx").on(table.updateId),
   ],
 );
 
@@ -749,6 +843,10 @@ export const schema = {
   evaluationOverrides,
   peerFeedback,
   galleryStars,
+  galleryBookmarks,
+  galleryUpdates,
+  galleryCommentLikes,
+  galleryUpdateLikes,
   galleryComments,
   contentReports,
   moderationActions,

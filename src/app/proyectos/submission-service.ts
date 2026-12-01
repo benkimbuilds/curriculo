@@ -1,7 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 
 import { db, type Database } from "@/db";
-import { enrollments, evaluationRuns, programVersions, submissions } from "@/db/schema";
+import { enrollments, evaluationRuns, galleryUpdates, profiles, programVersions, submissions, user } from "@/db/schema";
 import { listCurriculumWeeks } from "@/modules/curriculum";
 import { WEEK_ONE_EVALUATOR_VERSION } from "@/modules/evaluation";
 import { createSubmissionSnapshot, SubmissionValidationError } from "@/modules/projects";
@@ -16,6 +16,7 @@ export interface CreateStudentSubmissionInput {
   commitSha: string;
   deploymentUrl: string;
   reflection: string;
+  brandColor?: string;
 }
 
 export async function createStudentSubmission(
@@ -97,6 +98,10 @@ export async function createStudentSubmission(
       deploymentUrl: input.deploymentUrl,
     });
     const queuesEvaluation = input.week === 1;
+    const rawBrandColor = input.brandColor?.trim() ?? "";
+    const brandColor = /^#[0-9a-fA-F]{6}$/.test(rawBrandColor)
+      ? rawBrandColor.toUpperCase()
+      : undefined;
     const storedSnapshot: Record<string, unknown> = {
       id: snapshot.id,
       studentId: snapshot.studentId,
@@ -107,6 +112,7 @@ export async function createStudentSubmission(
       submittedAt: snapshot.submittedAt,
       artifact: { ...snapshot.artifact },
       reflection,
+      ...(brandColor ? { brandColor } : {}),
     };
     const [submission] = await transaction
       .insert(submissions)
@@ -135,6 +141,24 @@ export async function createStudentSubmission(
       idempotencyKey: `${submission.id}:${evaluatorVersion}`,
       status: queuesEvaluation ? "queued" : "needs_review",
       finishedAt: queuesEvaluation ? null : new Date(),
+    });
+
+    const [authorRow] = await transaction
+      .select({ chosenName: profiles.chosenName, userName: user.name })
+      .from(user)
+      .leftJoin(profiles, eq(profiles.userId, user.id))
+      .where(eq(user.id, input.userId))
+      .limit(1);
+    const authorName = (authorRow?.chosenName || authorRow?.userName || "Estudiante").trim();
+    const launchTitle = `${authorName} lanzó ${curriculumWeek.project.title}`.slice(0, 160);
+    await transaction.insert(galleryUpdates).values({
+      submissionId: submission.id,
+      authorUserId: input.userId,
+      kind: "launch",
+      title: launchTitle,
+      body: null,
+      createdAt: submission.submittedAt,
+      updatedAt: submission.submittedAt,
     });
     return submission;
   });

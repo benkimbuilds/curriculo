@@ -1,7 +1,20 @@
 import { projectCountLabel } from "@/components/community/review-labels";
+import { CountPill } from "@/components/count-pill";
+import {
+  FilterBar,
+  FilterSearchInput,
+  FilterSelect,
+  FilterSubmitButton,
+} from "@/components/filter-controls";
 import { Compass, Grid, Shield } from "@/components/icons";
 import { ProjectCard } from "@/components/project-card";
 import type { GallerySurface, ProjectCardData } from "./gallery-shared";
+
+const SORT_OPTIONS = [
+  { value: "recientes", label: "Más recientes" },
+  { value: "creidos", label: "Más creídos" },
+  { value: "comentados", label: "Más comentados" },
+] as const;
 
 export function GalleryProjectsSection({
   surface,
@@ -15,25 +28,31 @@ export function GalleryProjectsSection({
   surface: GallerySurface;
   enabled?: boolean;
   projects: readonly ProjectCardData[];
-  query: { buscar?: string };
+  query: { buscar?: string; orden?: string };
   hero: {
     eyebrow: string;
     title: string;
     lede: string;
+    badge?: string;
     safety?: string;
   };
   empty: { title: string; body: string };
   disabled?: { title: string; body: string };
 }) {
   const uniqueAuthors = new Set(projects.map((project) => project.author)).size;
-  const totalStars = projects.reduce((sum, project) => sum + project.starCount, 0);
+  const totalComments = projects.reduce((sum, project) => sum + project.commentCount, 0);
 
   return (
     <div className="community-page">
       <header className="community-hero">
         <div className="community-hero__copy">
           <p className="eyebrow">{hero.eyebrow}</p>
-          <h1>{hero.title}</h1>
+          <div className="community-hero__title-row">
+            <h1>{hero.title}</h1>
+            {hero.badge ? (
+              <CountPill icon={<Shield />}>{hero.badge}</CountPill>
+            ) : null}
+          </div>
           <p className="community-hero__lede">{hero.lede}</p>
           {hero.safety ? (
             <p className="community-hero__safety">
@@ -47,12 +66,12 @@ export function GalleryProjectsSection({
             <dd>{projects.length}</dd>
           </div>
           <div>
-            <dt>Personas</dt>
+            <dt>Creadores</dt>
             <dd>{uniqueAuthors}</dd>
           </div>
           <div>
-            <dt>Creen</dt>
-            <dd>{totalStars}</dd>
+            <dt>Comentarios</dt>
+            <dd>{totalComments}</dd>
           </div>
         </dl>
       </header>
@@ -65,23 +84,26 @@ export function GalleryProjectsSection({
         </section>
       ) : (
         <>
-          <form className="community-filters" method="get">
-            <label>
-              <span className="sr-only">Buscar proyectos</span>
-              <input
+          <div className="community-toolbar">
+            <FilterBar className="community-filters">
+              <FilterSearchInput
                 defaultValue={query.buscar}
+                label="Buscar proyectos"
                 name="buscar"
                 placeholder="Buscar por proyecto o persona…"
-                type="search"
               />
-            </label>
-            <button className="button button--ghost" type="submit">
-              Buscar
-            </button>
+              <FilterSelect
+                aria-label="Ordenar proyectos"
+                defaultValue={query.orden ?? "recientes"}
+                name="orden"
+                options={SORT_OPTIONS}
+              />
+              <FilterSubmitButton>Filtrar</FilterSubmitButton>
+            </FilterBar>
             <p className="community-filters__summary">
               <Grid /> Mostrando {projectCountLabel(projects.length)}
             </p>
-          </form>
+          </div>
 
           {projects.length ? (
             <div className="gallery-grid">

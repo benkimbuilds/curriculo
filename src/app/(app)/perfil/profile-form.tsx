@@ -1,5 +1,6 @@
 "use client";
 
+import { HelpCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
@@ -10,6 +11,10 @@ import { updateProfileAction } from "@/modules/community/db-actions";
 type ProfileFormValues = {
   chosenName: string;
   githubUsername: string;
+  linkedinUrl: string;
+  xHandle: string;
+  instagramHandle: string;
+  showSocialLinks: boolean;
   bio: string;
   profileVisible: boolean;
   isMinor: boolean;
@@ -20,6 +25,10 @@ function readFormValues(form: HTMLFormElement): Omit<ProfileFormValues, "isMinor
   return {
     chosenName: String(data.get("chosenName") ?? "").trim(),
     githubUsername: String(data.get("githubUsername") ?? "").trim(),
+    linkedinUrl: String(data.get("linkedinUrl") ?? "").trim(),
+    xHandle: String(data.get("xHandle") ?? "").trim().replace(/^@/, ""),
+    instagramHandle: String(data.get("instagramHandle") ?? "").trim().replace(/^@/, ""),
+    showSocialLinks: data.get("showSocialLinks") === "on",
     bio: String(data.get("bio") ?? "").trim(),
     profileVisible: data.get("profileVisible") === "verified_users",
   };
@@ -29,6 +38,10 @@ function valuesMatch(current: Omit<ProfileFormValues, "isMinor">, initial: Profi
   return (
     current.chosenName === initial.chosenName.trim() &&
     current.githubUsername === initial.githubUsername.trim() &&
+    current.linkedinUrl === initial.linkedinUrl.trim() &&
+    current.xHandle === initial.xHandle.trim().replace(/^@/, "") &&
+    current.instagramHandle === initial.instagramHandle.trim().replace(/^@/, "") &&
+    current.showSocialLinks === initial.showSocialLinks &&
     current.bio === initial.bio.trim() &&
     current.profileVisible === initial.profileVisible
   );
@@ -72,6 +85,13 @@ export function ProfileForm({
     setDirty(!valuesMatch(readFormValues(form), initial));
   }, [initial]);
 
+  const visibilityHint = initial.isMinor
+    ? "Mientras tu cuenta esté marcada como menor de edad, el perfil permanece privado. Si es un error, contacta a tu mentor o a un administrador."
+    : "Si lo activas, cuentas verificadas podrán ver tu perfil; las entregas facilitadas solo su cohorte.";
+  const socialsHint = initial.isMinor
+    ? "Disponible solo para cuentas mayores de edad con perfil público."
+    : "Si lo activas, los íconos de LinkedIn, X e Instagram aparecerán debajo de tu GitHub en tus proyectos.";
+
   return (
     <form
       action={updateProfileAction}
@@ -80,6 +100,52 @@ export function ProfileForm({
       onInput={syncDirty}
       ref={formRef}
     >
+      <div className="profile-editor__header">
+        <h2 id="profile-editor-title">Datos de perfil</h2>
+        <div className="profile-editor__toggles">
+          <div className="profile-inline-toggle">
+            <span className="profile-inline-toggle__label">Perfil público</span>
+            <span className="profile-info-tip" tabIndex={0} aria-label={visibilityHint}>
+              <HelpCircle size={13} />
+              <span className="profile-info-tip__bubble" role="tooltip">
+                {visibilityHint}
+              </span>
+            </span>
+            <label className={`profile-toggle${initial.isMinor ? " is-disabled" : ""}`}>
+              <input
+                aria-label="Perfil público"
+                defaultChecked={initial.profileVisible}
+                disabled={initial.isMinor}
+                name="profileVisible"
+                type="checkbox"
+                value="verified_users"
+              />
+              <span className="profile-toggle__track" aria-hidden="true" />
+            </label>
+          </div>
+
+          <div className="profile-inline-toggle">
+            <span className="profile-inline-toggle__label">Mostrar redes</span>
+            <span className="profile-info-tip" tabIndex={0} aria-label={socialsHint}>
+              <HelpCircle size={13} />
+              <span className="profile-info-tip__bubble" role="tooltip">
+                {socialsHint}
+              </span>
+            </span>
+            <label className={`profile-toggle${initial.isMinor ? " is-disabled" : ""}`}>
+              <input
+                aria-label="Mostrar redes sociales en mis proyectos"
+                defaultChecked={initial.showSocialLinks}
+                disabled={initial.isMinor}
+                name="showSocialLinks"
+                type="checkbox"
+              />
+              <span className="profile-toggle__track" aria-hidden="true" />
+            </label>
+          </div>
+        </div>
+      </div>
+
       <div className="profile-editor__fields">
         <label>
           Nombre para mostrar
@@ -111,28 +177,40 @@ export function ProfileForm({
         />
       </label>
 
-      <div className="profile-visibility">
-        <div className="profile-visibility__copy">
-          <p className="profile-visibility__label">Visible para la comunidad</p>
-          <p className="profile-visibility__hint" id="profile-visibility-hint">
-            {initial.isMinor
-              ? "Mientras tu cuenta esté marcada como menor de edad, el perfil permanece privado. Si eso es un error, contacta a tu mentor o a un administrador para corregir tu edad."
-              : "Si lo activas, cuentas verificadas podrán ver tu perfil; las entregas facilitadas solo su cohorte."}
-          </p>
-        </div>
-        <label className={`profile-toggle${initial.isMinor ? " is-disabled" : ""}`}>
-          <span className="profile-toggle__side profile-toggle__off" aria-hidden="true">Privado</span>
+      <div className="profile-editor__fields">
+        <label>
+          LinkedIn
           <input
-            aria-describedby="profile-visibility-hint"
-            aria-label="Visible para la comunidad"
-            defaultChecked={initial.profileVisible}
-            disabled={initial.isMinor}
-            name="profileVisible"
-            type="checkbox"
-            value="verified_users"
+            defaultValue={initial.linkedinUrl}
+            maxLength={200}
+            name="linkedinUrl"
+            placeholder="https://linkedin.com/in/tu-perfil"
+            type="text"
           />
-          <span className="profile-toggle__track" aria-hidden="true" />
-          <span className="profile-toggle__side profile-toggle__on" aria-hidden="true">Público</span>
+        </label>
+        <label>
+          X (Twitter)
+          <div className="input-prefix">
+            <span>x.com/</span>
+            <input
+              defaultValue={initial.xHandle}
+              maxLength={30}
+              name="xHandle"
+              placeholder="tu_usuario"
+            />
+          </div>
+        </label>
+        <label>
+          Instagram
+          <div className="input-prefix">
+            <span>instagram.com/</span>
+            <input
+              defaultValue={initial.instagramHandle}
+              maxLength={30}
+              name="instagramHandle"
+              placeholder="tu_usuario"
+            />
+          </div>
         </label>
       </div>
 

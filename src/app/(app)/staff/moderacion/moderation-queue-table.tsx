@@ -3,7 +3,7 @@
 import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { DataTable } from "@/components/data-table";
 import { StatusPill } from "@/components/ui";
@@ -29,10 +29,30 @@ function severityTone(severity: ModerationCaseRecord["severity"]) {
   return "neutral" as const;
 }
 
-export function ModerationQueueTable({ cases }: { cases: ModerationCaseRecord[] }) {
+export function ModerationQueueTable({
+  cases,
+  autoOpenOldest = false,
+}: {
+  cases: ModerationCaseRecord[];
+  autoOpenOldest?: boolean;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [manualIndex, setManualIndex] = useState<number | null>(null);
+
+  const oldestIndex = cases.reduce(
+    (oldest, item, idx) =>
+      item.openedAt.getTime() < cases[oldest].openedAt.getTime() ? idx : oldest,
+    0,
+  );
+  const activeIndex =
+    manualIndex !== null
+      ? manualIndex
+      : autoOpenOldest && cases.length > 0
+        ? oldestIndex
+        : null;
   const activeCase = activeIndex !== null ? cases[activeIndex] : undefined;
 
   useEffect(() => {
@@ -42,22 +62,47 @@ export function ModerationQueueTable({ cases }: { cases: ModerationCaseRecord[] 
     if (!activeCase && dialog.open) dialog.close();
   }, [activeCase]);
 
-  const handleClose = useCallback(() => setActiveIndex(null), []);
+  const clearAutoOpenParam = useCallback(() => {
+    if (!searchParams.has("revisar")) return;
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete("revisar");
+    const qs = nextParams.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  const handleClose = useCallback(() => {
+    setManualIndex(null);
+    clearAutoOpenParam();
+  }, [clearAutoOpenParam]);
+
+  const handlePrev = useCallback(() => {
+    if (activeIndex === null || activeIndex <= 0) return;
+    setManualIndex(activeIndex - 1);
+  }, [activeIndex]);
+
+  const handleNext = useCallback(() => {
+    if (activeIndex === null || activeIndex >= cases.length - 1) return;
+    setManualIndex(activeIndex + 1);
+  }, [activeIndex, cases.length]);
 
   // After a decision the resolved case leaves the list, so the next case takes
   // the same index once the server data refreshes. On the last case we close.
   const handleResolved = useCallback(() => {
     router.refresh();
-    setActiveIndex((index) =>
-      index !== null && index < cases.length - 1 ? index : null,
-    );
-  }, [router, cases.length]);
+    if (activeIndex !== null && activeIndex < cases.length - 1) {
+      setManualIndex(activeIndex);
+    } else {
+      setManualIndex(null);
+      clearAutoOpenParam();
+    }
+  }, [activeIndex, cases.length, clearAutoOpenParam, router]);
 
   return (
     <>
       <DataTable
         columns={[
           { label: "Contenido reportado" },
+          { label: "Autor" },
           { label: "Motivos" },
           { label: "Estado" },
           { label: "Primer reporte" },
@@ -93,33 +138,33 @@ export function ModerationQueueTable({ cases }: { cases: ModerationCaseRecord[] 
                   {item.commentExcerpt ? (
                     <p className="moderation-subject-cell__excerpt">“{item.commentExcerpt}”</p>
                   ) : null}
-                  <small>
-                    por {item.authorName}
-                    {item.cohortName ? ` · ${item.cohortName}` : ""}
-                  </small>
                 </div>
               </td>
               <td>
-                <div className="moderation-reasons-cell">
+                <div className="moderation-author-cell">
+                  <span>{item.authorName}</span>
+                  {item.cohortName ? <small>{item.cohortName}</small> : null}
+                </div>
+              </td>
+              <td>
+                <div className="moderation-inline-cell">
                   {primaryReason ? (
                     <StatusPill tone={severityTone(REPORT_REASON_SEVERITY[primaryReason])}>
                       {REPORT_REASON_LABELS[primaryReason]}
                     </StatusPill>
                   ) : null}
-                  {otherReasons.length ? (
-                    <small>+{otherReasons.length} más</small>
-                  ) : null}
                   <small>
                     {item.reportCount} {item.reportCount === 1 ? "reporte" : "reportes"}
+                    {otherReasons.length ? ` · +${otherReasons.length} más` : ""}
                   </small>
                 </div>
               </td>
               <td>
-                <div className="mentoring-status-cell">
+                <div className="moderation-inline-cell">
                   <StatusPill tone={item.status === "reviewing" ? "warm" : "neutral"}>
                     {item.status === "reviewing" ? "En revisión" : "Sin asignar"}
                   </StatusPill>
-                  <small>{item.assignedToName ?? "Nadie lo tiene"}</small>
+                  {item.assignedToName ? <small>{item.assignedToName}</small> : null}
                 </div>
               </td>
               <td>
@@ -131,7 +176,7 @@ export function ModerationQueueTable({ cases }: { cases: ModerationCaseRecord[] 
                 <span className="mentoring-row-actions">
                   <button
                     className="button button--secondary"
-                    onClick={() => setActiveIndex(index)}
+                    onClick={() => setManualIndex(index)}
                     type="button"
                   >
                     {item.status === "reviewing" ? "Continuar" : "Revisar"}
@@ -149,12 +194,16 @@ export function ModerationQueueTable({ cases }: { cases: ModerationCaseRecord[] 
         ref={dialogRef}
       >
         <div className="quick-user-modal__panel">
-          {activeCase ? (
+          {activeCase && activeIndex !== null ? (
             <CaseReviewPanel
               caseData={activeCase}
+              caseIndex={activeIndex}
               key={activeCase.key}
               onClose={handleClose}
+              onNext={activeIndex < cases.length - 1 ? handleNext : undefined}
+              onPrev={activeIndex > 0 ? handlePrev : undefined}
               onResolved={handleResolved}
+              totalCases={cases.length}
             />
           ) : null}
         </div>

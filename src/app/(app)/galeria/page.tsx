@@ -13,7 +13,7 @@ import { GalleryActionToasts } from "./[id]/gallery-action-toasts";
 export default async function GalleryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ buscar?: string; estrella?: string }>;
+  searchParams: Promise<{ buscar?: string; orden?: string; estrella?: string }>;
 }) {
   const session = await getCurrentSession();
   if (!session) redirect("/iniciar-sesion");
@@ -43,8 +43,8 @@ export default async function GalleryPage({
           hero={{
             eyebrow: "Comunidad",
             title: "Proyectos de la comunidad",
-            lede: "Descubre lo que otras personas están construyendo, destaca lo que te inspire y deja un comentario.",
-            safety: "Comunidad verificada · Sin datos personales ni formas de contacto",
+            badge: "Comunidad verificada",
+            lede: "Descubre lo que otras personas están construyendo y deja un comentario.",
           }}
           projects={projects}
           query={query}

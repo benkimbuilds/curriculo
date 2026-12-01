@@ -257,3 +257,45 @@ export function cohortInvitationEmail(cohortName: string, signupUrl: string): Ma
     }),
   };
 }
+
+export function adminCreatedAccountEmail(
+  name: string,
+  email: string,
+  temporaryPassword: string,
+  loginUrl: string,
+): MailTemplate {
+  const firstName = name.trim().split(/\s+/)[0] || name.trim() || "hola";
+  const safeName = escapeHtml(firstName);
+  const safeEmail = escapeHtml(email);
+  const safePassword = escapeHtml(temporaryPassword);
+
+  const innerHtml = [
+    bodyParagraph(`Hola ${safeName}, se creó tu cuenta en Iquiti Academia.`),
+    bodyParagraph(
+      `Correo: <strong style="color:#000000; font-weight:600;">${safeEmail}</strong><br />Contraseña temporal: <code style="font-family:monospace; background:#F6F6F6; padding:2px 6px; border-radius:4px; color:#000000;">${safePassword}</code>`,
+    ),
+    bodyParagraph("Inicia sesión con estos datos y cambia tu contraseña cuando quieras.", true),
+  ].join("");
+
+  return {
+    subject: "Tu cuenta en Iquiti Academia está lista",
+    text: [
+      `Hola ${firstName}, se creó tu cuenta en Iquiti Academia.`,
+      "",
+      `Correo: ${email}`,
+      `Contraseña temporal: ${temporaryPassword}`,
+      "",
+      "Inicia sesión aquí:",
+      loginUrl,
+      "",
+      "iquiti.mx",
+    ].join("\n"),
+    html: renderTransactionalEmailLayout({
+      eyebrow: "Iquiti Academia",
+      title: "Tu cuenta está lista",
+      innerHtml,
+      ctaHtml: primaryCta(loginUrl, "Iniciar sesión"),
+      footerRightLabel: "Bienvenida",
+    }),
+  };
+}

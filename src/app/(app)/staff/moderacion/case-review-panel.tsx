@@ -1,6 +1,14 @@
 "use client";
 
-import { Check, EyeOff, ExternalLink, ShieldCheck, Trash2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  EyeOff,
+  ExternalLink,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -33,25 +41,25 @@ const initialState: ModerationActionState = { status: "idle" };
 
 const decisionOptions: Array<{
   value: ModerationDecision;
-  title: string;
+  label: string;
   description: string;
   shortcut: string;
 }> = [
   {
     value: "hide",
-    title: "Ocultar contenido",
+    label: "Ocultar",
     description: "Deja de mostrarse en la galería. Se puede restaurar después.",
     shortcut: "1",
   },
   {
     value: "remove",
-    title: "Eliminar contenido",
+    label: "Eliminar",
     description: "Retiro por infracción grave. Queda registrado en la bitácora.",
     shortcut: "2",
   },
   {
     value: "dismiss",
-    title: "Descartar caso",
+    label: "Descartar",
     description: "No infringe las reglas. El contenido permanece visible.",
     shortcut: "3",
   },
@@ -67,11 +75,19 @@ const dateFormatter = new Intl.DateTimeFormat("es-MX", {
 
 export function CaseReviewPanel({
   caseData,
+  caseIndex,
+  totalCases,
   onClose,
+  onPrev,
+  onNext,
   onResolved,
 }: {
   caseData: ModerationCaseRecord;
+  caseIndex: number;
+  totalCases: number;
   onClose: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
   onResolved: () => void;
 }) {
   const router = useRouter();
@@ -133,6 +149,16 @@ export function CaseReviewPanel({
       return;
     }
     if (event.target instanceof HTMLTextAreaElement) return;
+    if (event.key === "ArrowLeft" && onPrev) {
+      event.preventDefault();
+      onPrev();
+      return;
+    }
+    if (event.key === "ArrowRight" && onNext) {
+      event.preventDefault();
+      onNext();
+      return;
+    }
     const option = decisionOptions.find((item) => item.shortcut === event.key);
     if (option) {
       event.preventDefault();
@@ -143,175 +169,210 @@ export function CaseReviewPanel({
   const reasons = caseData.reasons;
   const visibleReports = caseData.reports.slice(0, 3);
   const hiddenReportCount = caseData.reports.length - visibleReports.length;
+  const activeOption =
+    decisionOptions.find((item) => item.value === decision) ?? decisionOptions[0];
 
   return (
     <div className="moderation-case" onKeyDown={handleKeyDown}>
-      <header className="quick-user-modal__head">
-        <div>
-          <h2>{caseData.targetType === "comment" ? "Comentario reportado" : "Proyecto reportado"}</h2>
-          <p>
-            <strong>{caseData.projectTitle}</strong>
-            {caseData.cohortName ? ` · ${caseData.cohortName}` : ""}
+      <header className="quick-user-modal__header">
+        <div className="quick-user-modal__title">
+          <div className="quick-user-modal__heading-row">
+            <h2>{caseData.projectTitle}</h2>
+            <span className="quick-user-modal__pill">
+              {caseData.targetType === "comment" ? "Comentario" : "Proyecto"}
+            </span>
+          </div>
+          <p className="quick-user-modal__subtitle">
+            por {caseData.authorName}
+            {caseData.cohortName ? ` · ${caseData.cohortName}` : ""} ·{" "}
+            {dateFormatter.format(caseData.openedAt)}
           </p>
         </div>
-        <button
-          aria-label="Cerrar"
-          className="quick-user-modal__close"
-          onClick={onClose}
-          type="button"
-        >
-          <X size={18} />
-        </button>
+        <div className="moderation-case__header-actions">
+          <div aria-label="Navegar entre casos" className="moderation-case__nav">
+            <button
+              aria-label="Caso anterior"
+              className="moderation-case__nav-btn"
+              disabled={!onPrev}
+              onClick={onPrev}
+              type="button"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="moderation-case__nav-count">
+              {caseIndex + 1} / {totalCases}
+            </span>
+            <button
+              aria-label="Siguiente caso"
+              className="moderation-case__nav-btn"
+              disabled={!onNext}
+              onClick={onNext}
+              type="button"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+          <button
+            aria-label="Cerrar"
+            className="quick-user-modal__close"
+            onClick={onClose}
+            type="button"
+          >
+            <X size={18} />
+          </button>
+        </div>
       </header>
 
-      <div className="moderation-case-summary">
-        <div className="moderation-case-summary__badges">
-          {reasons.map((reason) => (
-            <StatusPill
-              key={reason}
-              tone={
-                REPORT_REASON_SEVERITY[reason] === "high"
-                  ? "alert"
-                  : REPORT_REASON_SEVERITY[reason] === "medium"
-                    ? "warm"
-                    : "neutral"
-              }
-            >
-              {REPORT_REASON_LABELS[reason]}
-            </StatusPill>
-          ))}
-          <StatusPill tone="neutral">
-            {caseData.reportCount} {caseData.reportCount === 1 ? "reporte" : "reportes"}
-          </StatusPill>
-        </div>
-
-        {caseData.commentExcerpt ? (
-          <blockquote className="moderation-excerpt">“{caseData.commentExcerpt}”</blockquote>
-        ) : null}
-
-        <dl className="moderation-case-meta">
-          <div>
-            <dt>Autor</dt>
-            <dd>{caseData.authorName}</dd>
-          </div>
-          <div>
-            <dt>Primer reporte</dt>
-            <dd>{dateFormatter.format(caseData.openedAt)}</dd>
-          </div>
-        </dl>
-
-        <ul className="moderation-report-list">
-          {visibleReports.map((report) => (
-            <li key={report.id}>
-              <span>
-                <strong>{report.reporterName}</strong> · {REPORT_REASON_LABELS[report.reason]}
-              </span>
-              {report.details ? <p>“{report.details}”</p> : null}
-            </li>
-          ))}
-          {hiddenReportCount > 0 ? (
-            <li className="moderation-report-list__more">
-              y {hiddenReportCount} reporte{hiddenReportCount === 1 ? "" : "s"} más
-            </li>
-          ) : null}
-        </ul>
-
-        <Link
-          className="text-link moderation-case-link"
-          href={`/galeria/${caseData.submissionId}`}
-          target="_blank"
-        >
-          Abrir en la galería <ExternalLink size={14} />
-        </Link>
-      </div>
-
-      <form action={resolveAction} className="quick-user-modal__form" ref={formRef}>
+      <form
+        action={resolveAction}
+        className="moderation-case__form"
+        ref={formRef}
+      >
         <input name="targetType" type="hidden" value={caseData.targetType} />
         <input name="targetId" type="hidden" value={caseData.targetId} />
         <input name="decision" type="hidden" value={decision} />
 
-        <div aria-label="Decisión de moderación" className="mentoring-picker-list" role="radiogroup">
-          {decisionOptions.map((option) => {
-            const selected = decision === option.value;
-            const suggested = caseData.suggestedDecision === option.value;
-            return (
+        <div className="moderation-case__body">
+          <section aria-label="Detalle del reporte" className="moderation-case-summary">
+            <div className="moderation-case-summary__top">
+              <div className="moderation-case-summary__badges">
+                {reasons.map((reason) => (
+                  <StatusPill
+                    key={reason}
+                    tone={
+                      REPORT_REASON_SEVERITY[reason] === "high"
+                        ? "alert"
+                        : REPORT_REASON_SEVERITY[reason] === "medium"
+                          ? "warm"
+                          : "neutral"
+                    }
+                  >
+                    {REPORT_REASON_LABELS[reason]}
+                  </StatusPill>
+                ))}
+                <StatusPill tone="neutral">
+                  {caseData.reportCount} {caseData.reportCount === 1 ? "reporte" : "reportes"}
+                </StatusPill>
+              </div>
+              <Link
+                className="text-link moderation-case-link"
+                href={`/galeria/${caseData.submissionId}`}
+                target="_blank"
+              >
+                Ver en galería <ExternalLink size={13} />
+              </Link>
+            </div>
+
+            {caseData.commentExcerpt ? (
+              <blockquote className="moderation-excerpt">“{caseData.commentExcerpt}”</blockquote>
+            ) : null}
+
+            <ul className="moderation-report-list">
+              {visibleReports.map((report) => (
+                <li key={report.id}>
+                  <div className="moderation-report-list__meta">
+                    <strong>{report.reporterName}</strong>
+                    <span>{REPORT_REASON_LABELS[report.reason]}</span>
+                  </div>
+                  {report.details ? (
+                    <p className="moderation-report-list__quote">“{report.details}”</p>
+                  ) : (
+                    <p className="moderation-report-list__empty">Sin comentario adicional.</p>
+                  )}
+                </li>
+              ))}
+              {hiddenReportCount > 0 ? (
+                <li className="moderation-report-list__more">
+                  y {hiddenReportCount} reporte{hiddenReportCount === 1 ? "" : "s"} más
+                </li>
+              ) : null}
+            </ul>
+          </section>
+
+          <div className="moderation-decision-block">
+            <div className="moderation-decision-block__head">
+              <span className="moderation-decision-block__label">Acción</span>
+              {caseData.suggestedDecision === decision ? (
+                <span className="moderation-suggested">Sugerida</span>
+              ) : null}
+            </div>
+            <div
+              aria-label="Decisión de moderación"
+              className="moderation-decision-bar"
+              role="radiogroup"
+            >
+              {decisionOptions.map((option) => {
+                const selected = decision === option.value;
+                return (
+                  <button
+                    aria-checked={selected}
+                    className={`moderation-decision-btn${selected ? " is-selected" : ""}${option.value === "remove" ? " is-danger" : ""}`}
+                    key={option.value}
+                    onClick={() => setDecision(option.value)}
+                    role="radio"
+                    type="button"
+                  >
+                    {option.value === "hide" ? (
+                      <EyeOff size={14} />
+                    ) : option.value === "remove" ? (
+                      <Trash2 size={14} />
+                    ) : (
+                      <ShieldCheck size={14} />
+                    )}
+                    <span>{option.label}</span>
+                    <kbd className="moderation-shortcut">{option.shortcut}</kbd>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="moderation-decision-block__hint">{activeOption.description}</p>
+          </div>
+
+          <label className="moderation-note-field">
+            <span>Nota interna (bitácora)</span>
+            <textarea
+              maxLength={500}
+              name="note"
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Ej. Contiene correo personal visible en capturas…"
+              rows={2}
+              value={note}
+            />
+          </label>
+
+          <div className="moderation-templates" aria-label="Plantillas de nota">
+            {NOTE_TEMPLATES[decision].map((template) => (
               <button
-                aria-checked={selected}
-                className={`mentoring-picker-option moderation-decision-option${selected ? " is-selected" : ""}`}
-                key={option.value}
-                onClick={() => setDecision(option.value)}
-                role="radio"
+                className="moderation-template"
+                key={template}
+                onClick={() => setNote(template)}
                 type="button"
               >
-                <span aria-hidden="true" className="moderation-decision-option__icon">
-                  {option.value === "hide" ? (
-                    <EyeOff size={15} />
-                  ) : option.value === "remove" ? (
-                    <Trash2 size={15} />
-                  ) : (
-                    <ShieldCheck size={15} />
-                  )}
-                </span>
-                <span className="mentoring-picker-option__meta">
-                  <strong>
-                    {option.title}
-                    {suggested ? <span className="moderation-suggested"> · Sugerido</span> : null}
-                  </strong>
-                  <small>{option.description}</small>
-                </span>
-                <span aria-hidden="true" className="moderation-shortcut">
-                  {option.shortcut}
-                </span>
-                <span aria-hidden="true" className="mentoring-picker-option__check">
-                  {selected ? <Check size={12} /> : null}
-                </span>
+                {template}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
 
-        <label className="moderation-note-field">
-          <span>Nota interna (se guarda en la bitácora)</span>
-          <textarea
-            maxLength={500}
-            name="note"
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="Ej. Contiene correo personal visible en capturas…"
-            rows={2}
-            value={note}
-          />
-        </label>
-
-        <div className="moderation-templates" aria-label="Plantillas de nota">
-          {NOTE_TEMPLATES[decision].map((template) => (
+        <footer className="quick-user-modal__footer">
+          <span className="moderation-keyhint">Ctrl/⌘ + Enter</span>
+          <div className="quick-user-modal__footer-actions">
             <button
-              className="moderation-template"
-              key={template}
-              onClick={() => setNote(template)}
+              className="button button--ghost quick-user-modal__btn"
+              disabled={resolvePending}
+              onClick={onClose}
               type="button"
             >
-              {template}
+              Cancelar
             </button>
-          ))}
-        </div>
-
-        <footer className="quick-user-modal__foot">
-          <span className="moderation-keyhint">Ctrl/⌘ + Enter para confirmar</span>
-          <button
-            className="button button--ghost quick-user-modal__btn"
-            disabled={resolvePending}
-            onClick={onClose}
-            type="button"
-          >
-            Cancelar
-          </button>
-          <button
-            className={`button ${decision === "remove" ? "button--danger" : "button--primary"} quick-user-modal__btn`}
-            disabled={resolvePending}
-            type="submit"
-          >
-            {resolvePending ? "Guardando…" : "Confirmar decisión"}
-          </button>
+            <button
+              className={`button ${decision === "remove" ? "button--danger" : "button--primary"} quick-user-modal__btn`}
+              disabled={resolvePending}
+              type="submit"
+            >
+              {resolvePending ? "Guardando…" : "Confirmar"}
+            </button>
+          </div>
         </footer>
       </form>
     </div>

@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { and, count, desc, eq, ilike, inArray, ne, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -21,7 +21,14 @@ import { recordAuditEvent } from "@/modules/audit/service";
 import { hashPassword } from "@/modules/auth/password";
 import { requirePermission } from "@/modules/authorization/service";
 import type { PlatformRole } from "@/modules/authorization/policy";
+import { enqueueMail } from "@/modules/mail/outbox";
+import { adminCreatedAccountEmail } from "@/modules/mail/templates";
+import { getEnvironment } from "@/shared/env";
 import { ApplicationError } from "@/shared/errors";
+
+// better-auth looks up credential accounts by this exact issuer (see sign-in.mjs).
+// Using "credential" alone makes sign-in fail with "User not found".
+const CREDENTIAL_ISSUER = "local:credential";
 
 const LOWERCASE = "abcdefghijkmnopqrstuvwxyz";
 const UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -48,6 +55,168 @@ export function generateTemporaryPassword(length = 16): string {
   }
 
   return chars.join("");
+}
+
+export type AdminCreateUserInput = {
+  actorUserId: string;
+  organizationId: string;
+  name: string;
+  email: string;
+  roles: PlatformRole[];
+  password?: string;
+  emailVerified?: boolean;
+  sendWelcomeEmail?: boolean;
+};
+
+export type AdminCreateUserResult = {
+  userId: string;
+  email: string;
+  name: string;
+  roles: PlatformRole[];
+  temporaryPassword: string;
+  emailSent: boolean;
+};
+
+export async function createUserAsAdmin(
+  input: AdminCreateUserInput,
+): Promise<AdminCreateUserResult> {
+  const actor = await requirePermission(input.actorUserId, input.organizationId, "role:manage");
+
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  if (name.length < 2 || name.length > 120) {
+    throw new ApplicationError(
+      "INVALID_NAME",
+      "El nombre debe tener entre 2 y 120 caracteres.",
+      400,
+    );
+  }
+  if (!email) {
+    throw new ApplicationError("INVALID_EMAIL", "Escribe un correo válido.", 400);
+  }
+
+  const uniqueRoles = Array.from(new Set(input.roles));
+  if (
+    uniqueRoles.includes("developer_administrator") &&
+    !actor.organizationRoles.includes("developer_administrator")
+  ) {
+    throw new ApplicationError(
+      "AUTHORIZATION_DENIED",
+      "Solo una administración técnica puede asignar el rol de administración técnica.",
+      403,
+    );
+  }
+
+  const [existing] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(sql`lower(${user.email}) = ${email}`)
+    .limit(1);
+
+  if (existing) {
+    throw new ApplicationError(
+      "EMAIL_ALREADY_EXISTS",
+      "Ya existe una cuenta registrada con ese correo.",
+      409,
+    );
+  }
+
+  const plainPassword = input.password?.trim() || generateTemporaryPassword(16);
+  if (plainPassword.length < 10 || plainPassword.length > 128) {
+    throw new ApplicationError(
+      "INVALID_PASSWORD",
+      "La contraseña debe tener entre 10 y 128 caracteres.",
+      400,
+    );
+  }
+
+  const passwordHash = await hashPassword(plainPassword);
+  const emailVerified = input.emailVerified ?? true;
+  const sendWelcomeEmail = Boolean(input.sendWelcomeEmail);
+  const now = new Date();
+
+  const created = await db.transaction(async (tx) => {
+    const [createdUser] = await tx
+      .insert(user)
+      .values({
+        name,
+        email,
+        emailVerified,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: user.id, name: user.name, email: user.email });
+
+    if (!createdUser) {
+      throw new ApplicationError("CREATE_FAILED", "No pudimos crear la cuenta.", 500);
+    }
+
+    await tx.insert(account).values({
+      accountId: createdUser.id,
+      providerId: "credential",
+      issuer: CREDENTIAL_ISSUER,
+      userId: createdUser.id,
+      password: passwordHash,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    if (uniqueRoles.length > 0) {
+      await tx.insert(roleAssignments).values(
+        uniqueRoles.map((role) => ({
+          userId: createdUser.id,
+          organizationId: input.organizationId,
+          role,
+          grantedByUserId: input.actorUserId,
+        })),
+      );
+    }
+
+    if (sendWelcomeEmail) {
+      const environment = getEnvironment();
+      const message = adminCreatedAccountEmail(
+        createdUser.name,
+        createdUser.email,
+        plainPassword,
+        `${environment.BETTER_AUTH_URL}/iniciar-sesion`,
+      );
+      await enqueueMail(
+        {
+          kind: "account_notification",
+          to: createdUser.email,
+          ...message,
+        },
+        tx,
+      );
+    }
+
+    await recordAuditEvent(tx, {
+      actorUserId: input.actorUserId,
+      organizationId: input.organizationId,
+      eventType: "organization.user_created",
+      subjectType: "user",
+      subjectId: createdUser.id,
+      metadata: {
+        email: createdUser.email,
+        roles: uniqueRoles,
+        emailVerified,
+        passwordMode: input.password?.trim() ? "custom" : "generated",
+        sendWelcomeEmail,
+      },
+    });
+
+    return createdUser;
+  });
+
+  return {
+    userId: created.id,
+    email: created.email,
+    name: created.name,
+    roles: uniqueRoles,
+    temporaryPassword: plainPassword,
+    emailSent: sendWelcomeEmail,
+  };
 }
 
 export type AdminPasswordResetInput = {
@@ -128,7 +297,7 @@ export async function resetUserPasswordAsAdmin(
       await tx.insert(account).values({
         accountId: input.targetUserId,
         providerId: "credential",
-        issuer: "credential",
+        issuer: CREDENTIAL_ISSUER,
         userId: input.targetUserId,
         password: passwordHash,
         createdAt: now,

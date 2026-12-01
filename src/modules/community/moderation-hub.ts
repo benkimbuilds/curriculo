@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 
 import { db, type Database } from "@/db";
 import {
@@ -170,15 +170,6 @@ function paginate<T>(items: T[], page: number, pageSize: number): PaginatedSlice
   };
 }
 
-function isCohortInScope(
-  isAdmin: boolean,
-  staffedCohortIds: readonly string[],
-  cohortId: string | null,
-): boolean {
-  if (isAdmin) return true;
-  return cohortId !== null && staffedCohortIds.includes(cohortId);
-}
-
 function severityRank(severity: ModerationSeverity): number {
   if (severity === "high") return 0;
   if (severity === "medium") return 1;
@@ -309,48 +300,30 @@ async function loadCommentMetaMap(
 }
 
 /**
- * Submission ids (as text) visible to the actor's moderation scope.
- * Admins see every submission in the organization; facilitators only see
- * submissions from cohorts they staff. Applied in SQL so out-of-scope rows
- * are never loaded.
+ * Submission ids (as text) in the organization. Every moderator (mentor or
+ * administrator, i.e. anyone with `moderation:manage`) sees all community
+ * content, including self-paced learners. Applied in SQL so the query only
+ * loads rows of this organization.
  */
-function scopedSubmissionIdsQuery(
-  database: Database,
-  organizationId: string,
-  isAdmin: boolean,
-  staffedCohortIds: readonly string[],
-) {
-  const conditions: SQL[] = [eq(programs.organizationId, organizationId)];
-  if (!isAdmin) {
-    conditions.push(
-      staffedCohortIds.length
-        ? inArray(enrollments.cohortId, [...staffedCohortIds])
-        : sql`false`,
-    );
-  }
+function scopedSubmissionIdsQuery(database: Database, organizationId: string) {
   return database
     .select({ id: sql<string>`${submissions.id}::text` })
     .from(submissions)
     .innerJoin(enrollments, eq(enrollments.id, submissions.enrollmentId))
     .innerJoin(programVersions, eq(programVersions.id, enrollments.programVersionId))
     .innerJoin(programs, eq(programs.id, programVersions.programId))
-    .where(and(...conditions));
+    .where(eq(programs.organizationId, organizationId));
 }
 
-/** Gallery comment ids (as text) belonging to in-scope submissions. */
-function scopedCommentIdsQuery(
-  database: Database,
-  organizationId: string,
-  isAdmin: boolean,
-  staffedCohortIds: readonly string[],
-) {
+/** Gallery comment ids (as text) belonging to submissions of the organization. */
+function scopedCommentIdsQuery(database: Database, organizationId: string) {
   return database
     .select({ id: sql<string>`${galleryComments.id}::text` })
     .from(galleryComments)
     .where(
       inArray(
         sql`${galleryComments.submissionId}::text`,
-        scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+        scopedSubmissionIdsQuery(database, organizationId),
       ),
     );
 }
@@ -382,7 +355,6 @@ export async function loadModerationHubData(input: {
     database,
   );
   const isAdmin = context.viewer.roles.includes("administrator");
-  const staffedCohortIds = context.viewer.staffedCohortIds;
   const organizationId = context.organizationId;
   const activeView: ModerationHubView = input.view ?? "cola";
   const page = input.page ?? 1;
@@ -418,14 +390,14 @@ export async function loadModerationHubData(input: {
               eq(moderationActions.targetType, "submission"),
               inArray(
                 moderationActions.targetId,
-                scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+                scopedSubmissionIdsQuery(database, organizationId),
               ),
             ),
             and(
               eq(moderationActions.targetType, "comment"),
               inArray(
                 moderationActions.targetId,
-                scopedCommentIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+                scopedCommentIdsQuery(database, organizationId),
               ),
             ),
           ),
@@ -451,7 +423,7 @@ export async function loadModerationHubData(input: {
             ne(galleryComments.moderationStatus, "visible"),
             inArray(
               sql`${galleryComments.submissionId}::text`,
-              scopedSubmissionIdsQuery(database, organizationId, isAdmin, staffedCohortIds),
+              scopedSubmissionIdsQuery(database, organizationId),
             ),
           ),
         )
@@ -531,7 +503,6 @@ export async function loadModerationHubData(input: {
       authorName = comment.authorName;
       commentExcerpt = comment.body;
     }
-    if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
 
     const key = `${targetType}:${report.targetId}`;
     const entry: ModerationReportEntry = {
@@ -616,7 +587,6 @@ export async function loadModerationHubData(input: {
     if (currentStatus === "visible") continue;
     const submission = submissionMap.get(submissionId);
     if (!submission) continue;
-    if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
     const latestStateAction =
       actions.find(
         (a) => a.action === "content_hidden" || a.action === "content_removed",
@@ -641,7 +611,6 @@ export async function loadModerationHubData(input: {
   for (const comment of moderatedComments) {
     const submission = submissionMap.get(comment.submissionId);
     if (!submission) continue;
-    if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
     const latestAction = latestCommentActionByTarget.get(comment.id);
     const status = comment.moderationStatus === "removed" ? "removed" : "hidden";
     allModeratedItems.push({
@@ -674,7 +643,6 @@ export async function loadModerationHubData(input: {
     if (targetType === "submission") {
       const submission = submissionMap.get(action.targetId);
       if (!submission) continue;
-      if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
       allHistoryItems.push({
         id: action.id,
         reportId: action.reportId,
@@ -692,7 +660,6 @@ export async function loadModerationHubData(input: {
       const comment = commentMap.get(action.targetId);
       const submission = comment ? submissionMap.get(comment.submissionId) : undefined;
       if (!comment || !submission) continue;
-      if (!isCohortInScope(isAdmin, staffedCohortIds, submission.cohortId)) continue;
       allHistoryItems.push({
         id: action.id,
         reportId: action.reportId,
@@ -720,7 +687,7 @@ export async function loadModerationHubData(input: {
             const comment = commentMap.get(closed.targetId);
             return comment ? submissionMap.get(comment.submissionId) : undefined;
           })();
-    if (submissionOfTarget && isCohortInScope(isAdmin, staffedCohortIds, submissionOfTarget.cohortId)) {
+    if (submissionOfTarget) {
       closedCaseKeys.add(key);
     }
   }
@@ -860,7 +827,6 @@ export async function claimModerationCase(input: {
     "moderation:manage",
     database,
   );
-  const isAdmin = context.viewer.roles.includes("administrator");
 
   const reports = await loadPendingReportsForTarget(
     database,
@@ -877,9 +843,6 @@ export async function claimModerationCase(input: {
     input.targetType,
     input.targetId,
   );
-  if (!isCohortInScope(isAdmin, context.viewer.staffedCohortIds, scope.cohortId)) {
-    throw new AuthorizationDeniedError("moderation:manage");
-  }
 
   const ownedByOther = reports.some(
     (report) => report.assignedToUserId && report.assignedToUserId !== input.actorUserId,
@@ -963,9 +926,6 @@ export async function resolveModerationCase(input: {
     input.targetType,
     input.targetId,
   );
-  if (!isCohortInScope(isAdmin, context.viewer.staffedCohortIds, scope.cohortId)) {
-    throw new AuthorizationDeniedError("moderation:manage");
-  }
 
   const ownedByOther = reports.some(
     (report) => report.assignedToUserId && report.assignedToUserId !== input.actorUserId,
@@ -1067,7 +1027,6 @@ export async function restoreModeratedContent(input: {
     "moderation:manage",
     database,
   );
-  const isAdmin = context.viewer.roles.includes("administrator");
 
   const scope = await resolveTargetScope(
     database,
@@ -1075,9 +1034,6 @@ export async function restoreModeratedContent(input: {
     input.targetType,
     input.targetId,
   );
-  if (!isCohortInScope(isAdmin, context.viewer.staffedCohortIds, scope.cohortId)) {
-    throw new AuthorizationDeniedError("moderation:manage");
-  }
 
   const now = new Date();
   const reasonText =

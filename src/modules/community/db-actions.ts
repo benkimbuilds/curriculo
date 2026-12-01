@@ -12,14 +12,19 @@ import { AuthorizationDeniedError } from "@/shared/errors";
 import { PeerFeedbackService } from "./feedback-service";
 import {
   createGalleryComment,
+  createGalleryUpdate,
   cryptoCommunityIds,
   DrizzleContentReportRepository,
   DrizzleGalleryRepository,
   DrizzlePeerFeedbackRepository,
+  editGalleryUpdate,
   removeOwnGalleryComment,
   requireCommunityContext,
   systemCommunityClock,
+  toggleGalleryBookmark,
+  toggleGalleryCommentLike,
   toggleGalleryStar,
+  toggleGalleryUpdateLike,
 } from "./db-community";
 import { getOwnProfile } from "./db-profile";
 import { ModerationService } from "./moderation-service";
@@ -33,6 +38,10 @@ import { CommunityDomainError } from "./types";
 export async function updateProfileAction(formData: FormData): Promise<void> {
   const session = await requireCurrentSession();
   await requireCommunityContext(session.user.id, "gallery:read");
+  const rawLinkedin = String(formData.get("linkedinUrl") ?? "").trim();
+  const rawX = String(formData.get("xHandle") ?? "").trim().replace(/^@/, "");
+  const rawInstagram = String(formData.get("instagramHandle") ?? "").trim().replace(/^@/, "");
+
   const parsed = z
     .object({
       chosenName: z.string().trim().min(2).max(120),
@@ -42,26 +51,67 @@ export async function updateProfileAction(formData: FormData): Promise<void> {
         .trim()
         .max(39)
         .regex(/^$|^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/),
+      linkedinUrl: z
+        .string()
+        .trim()
+        .max(200)
+        .refine(
+          (value) =>
+            value === "" ||
+            /^https?:\/\/(www\.)?linkedin\.com\/in\/[a-zA-Z0-9-_%]+\/?$/i.test(value) ||
+            /^[a-zA-Z0-9-]+$/.test(value),
+          "LinkedIn inválido",
+        ),
+      xHandle: z
+        .string()
+        .trim()
+        .max(30)
+        .regex(/^$|^[a-zA-Z0-9_]{1,30}$/),
+      instagramHandle: z
+        .string()
+        .trim()
+        .max(30)
+        .regex(/^$|^[a-zA-Z0-9._]{1,30}$/),
+      showSocialLinks: z.boolean(),
       profileVisible: z.boolean(),
     })
     .parse({
       chosenName: formData.get("chosenName"),
       bio: formData.get("bio"),
       githubUsername: formData.get("githubUsername"),
+      linkedinUrl: rawLinkedin,
+      xHandle: rawX,
+      instagramHandle: rawInstagram,
+      showSocialLinks: formData.get("showSocialLinks") === "on",
       profileVisible: formData.get("profileVisible") === "verified_users",
     });
   const existing = await getOwnProfile(session.user.id);
   if (parsed.profileVisible && existing.isMinor) {
     throw new AuthorizationDeniedError("profile:publish-minor");
   }
+  const normalizedLinkedin =
+    parsed.linkedinUrl && !parsed.linkedinUrl.startsWith("http")
+      ? `https://linkedin.com/in/${parsed.linkedinUrl}`
+      : parsed.linkedinUrl || null;
+  const values = {
+    chosenName: parsed.chosenName,
+    bio: parsed.bio,
+    githubUsername: parsed.githubUsername || null,
+    linkedinUrl: normalizedLinkedin,
+    xHandle: parsed.xHandle || null,
+    instagramHandle: parsed.instagramHandle || null,
+    showSocialLinks: parsed.profileVisible && !existing.isMinor && parsed.showSocialLinks,
+    profileVisible: parsed.profileVisible,
+  };
   await db
     .insert(profiles)
-    .values({ userId: session.user.id, ...parsed })
+    .values({ userId: session.user.id, ...values })
     .onConflictDoUpdate({
       target: profiles.userId,
-      set: { ...parsed, updatedAt: new Date() },
+      set: { ...values, updatedAt: new Date() },
     });
   revalidatePath("/perfil");
+  revalidatePath("/galeria");
   redirect("/perfil?guardado=1");
 }
 
@@ -156,6 +206,22 @@ export async function reportGalleryEntryAction(
   redirect(`/galeria/${submissionId}?reportado=1`);
 }
 
+export async function toggleGalleryBookmarkAction(submissionId: string): Promise<void> {
+  const session = await requireCurrentSession();
+  try {
+    await toggleGalleryBookmark(session.user.id, submissionId);
+  } catch (error) {
+    if (error instanceof CommunityDomainError) {
+      redirect(`/galeria/${submissionId}?guardado=error`);
+    }
+    throw error;
+  }
+  revalidatePath("/galeria");
+  revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/ver/${submissionId}`);
+}
+
 export async function toggleGalleryStarAction(formData: FormData): Promise<void> {
   const session = await requireCurrentSession();
   const submissionId = String(formData.get("submissionId") ?? "");
@@ -176,14 +242,99 @@ export async function toggleGalleryStarAction(formData: FormData): Promise<void>
   redirect(withQuery(returnTo, "estrella", "1"));
 }
 
+export async function createGalleryUpdateAction(
+  submissionId: string,
+  formData: FormData,
+): Promise<void> {
+  const session = await requireCurrentSession();
+  const title = String(formData.get("title") ?? "");
+  const body = String(formData.get("body") ?? "");
+  try {
+    await createGalleryUpdate(session.user.id, submissionId, { title, body });
+  } catch (error) {
+    if (error instanceof CommunityDomainError) {
+      redirect(`/galeria/${submissionId}?hito=error`);
+    }
+    throw error;
+  }
+  revalidatePath("/galeria");
+  revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/ver/${submissionId}`);
+  redirect(`/galeria/${submissionId}?hito=1`);
+}
+
+export async function editGalleryUpdateAction(
+  submissionId: string,
+  updateId: string,
+  formData: FormData,
+): Promise<void> {
+  const session = await requireCurrentSession();
+  const title = String(formData.get("title") ?? "");
+  const body = String(formData.get("body") ?? "");
+  try {
+    await editGalleryUpdate(session.user.id, updateId, { title, body });
+  } catch (error) {
+    if (error instanceof CommunityDomainError) {
+      redirect(`/galeria/${submissionId}?hito=error`);
+    }
+    throw error;
+  }
+  revalidatePath("/galeria");
+  revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/ver/${submissionId}`);
+  redirect(`/galeria/${submissionId}?hito=editado`);
+}
+
+export async function toggleGalleryCommentLikeAction(
+  submissionId: string,
+  commentId: string,
+): Promise<void> {
+  const session = await requireCurrentSession();
+  try {
+    await toggleGalleryCommentLike(session.user.id, commentId);
+  } catch (error) {
+    if (error instanceof CommunityDomainError) {
+      redirect(`/galeria/${submissionId}?reaccion=error`);
+    }
+    throw error;
+  }
+  revalidatePath("/galeria");
+  revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/ver/${submissionId}`);
+}
+
+export async function toggleGalleryUpdateLikeAction(
+  submissionId: string,
+  updateId: string,
+): Promise<void> {
+  const session = await requireCurrentSession();
+  try {
+    await toggleGalleryUpdateLike(session.user.id, submissionId, updateId);
+  } catch (error) {
+    if (error instanceof CommunityDomainError) {
+      redirect(`/galeria/${submissionId}?reaccion=error`);
+    }
+    throw error;
+  }
+  revalidatePath("/galeria");
+  revalidatePath(`/galeria/${submissionId}`);
+  revalidatePath("/proyectos");
+  revalidatePath(`/proyectos/ver/${submissionId}`);
+}
+
 export async function createGalleryCommentAction(
   submissionId: string,
   formData: FormData,
 ): Promise<void> {
   const session = await requireCurrentSession();
   const body = String(formData.get("body") ?? "");
+  const rawUpdateId = formData.get("updateId");
+  const updateId = typeof rawUpdateId === "string" && rawUpdateId.trim() ? rawUpdateId.trim() : null;
   try {
-    await createGalleryComment(session.user.id, submissionId, body);
+    await createGalleryComment(session.user.id, submissionId, body, db, updateId);
   } catch (error) {
     if (error instanceof CommunityDomainError) {
       redirect(`/galeria/${submissionId}?comentario=error`);
