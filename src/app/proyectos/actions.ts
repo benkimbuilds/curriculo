@@ -31,13 +31,17 @@ export async function submitProjectAction(
       commitSha: String(formData.get("commitSha") ?? ""),
       deploymentUrl: String(formData.get("deploymentUrl") ?? ""),
       reflection: String(formData.get("reflection") ?? ""),
-      brandColor: String(formData.get("brandColor") ?? ""),
     });
     revalidatePath("/dashboard");
     revalidatePath("/programa");
     revalidatePath(`/programa/semana/${week}`);
     revalidatePath(`/proyectos/${week}/entrega`);
-    return { status: "success", message: "Entrega recibida. Guardamos esta versión exacta de tu proyecto.", attempt: submission.attempt };
+    revalidatePath("/mis-proyectos");
+    return {
+      status: "success",
+      message: "Entrega recibida. Puedes preparar su presentación en Mis proyectos.",
+      attempt: submission.attempt,
+    };
   } catch (error) {
     if (error instanceof SubmissionValidationError) {
       const message = error.issues.some((issue) => issue.includes("commitSha"))

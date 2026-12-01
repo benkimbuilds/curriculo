@@ -16,7 +16,6 @@ export interface CreateStudentSubmissionInput {
   commitSha: string;
   deploymentUrl: string;
   reflection: string;
-  brandColor?: string;
 }
 
 export async function createStudentSubmission(
@@ -98,10 +97,6 @@ export async function createStudentSubmission(
       deploymentUrl: input.deploymentUrl,
     });
     const queuesEvaluation = input.week === 1;
-    const rawBrandColor = input.brandColor?.trim() ?? "";
-    const brandColor = /^#[0-9a-fA-F]{6}$/.test(rawBrandColor)
-      ? rawBrandColor.toUpperCase()
-      : undefined;
     const storedSnapshot: Record<string, unknown> = {
       id: snapshot.id,
       studentId: snapshot.studentId,
@@ -112,7 +107,8 @@ export async function createStudentSubmission(
       submittedAt: snapshot.submittedAt,
       artifact: { ...snapshot.artifact },
       reflection,
-      ...(brandColor ? { brandColor } : {}),
+      galleryPublished: false,
+      media: [],
     };
     const [submission] = await transaction
       .insert(submissions)

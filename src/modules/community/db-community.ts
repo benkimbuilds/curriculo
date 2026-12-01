@@ -243,6 +243,11 @@ function extractBrandColor(snapshot: Record<string, unknown>): string | null {
   return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : null;
 }
 
+export function isSnapshotGalleryPublished(snapshot: Record<string, unknown>): boolean {
+  if (snapshot.isDemo === true) return true;
+  return snapshot.galleryPublished === true;
+}
+
 function extractRubricVersion(snapshot: Record<string, unknown>, fallback: string): string {
   return typeof snapshot.rubricVersion === "string" ? snapshot.rubricVersion : fallback;
 }
@@ -499,7 +504,7 @@ function toGalleryEntry(
         : "verified_users"
       : "private",
     moderationStatus,
-    published: row.ownerVerified,
+    published: row.ownerVerified && isSnapshotGalleryPublished(row.snapshot),
     rubricVersionId: project.rubricVersionId,
     rubricCriterionIds: project.rubricCriteria.map(({ id }) => id),
   };
@@ -787,13 +792,14 @@ export async function listGalleryForViewer(
     return true;
   });
   const moderation = await loadModerationByTarget(database, rows.map(({ id }) => id));
-  const visibleRows = rows.filter((row) =>
-    decideGalleryAccess(
-      context.viewer,
-      toGalleryEntry(row, moderation.get(row.id) ?? "visible"),
-      context.flags,
-    ).allowed,
-  );
+  const visibleRows = rows.filter((row) => {
+    const entry = toGalleryEntry(row, moderation.get(row.id) ?? "visible");
+    const decision = decideGalleryAccess(context.viewer, entry, context.flags);
+    if (!decision.allowed) return false;
+    // Unpublished projects stay in Mis proyectos; Comunidad only lists opt-in entries.
+    if (decision.reason === "owner_preview" && !entry.published) return false;
+    return true;
+  });
   const ids = visibleRows.map(({ id }) => id);
   const feedbackRows = ids.length
     ? await database

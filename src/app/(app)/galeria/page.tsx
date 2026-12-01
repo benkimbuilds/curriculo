@@ -37,7 +37,7 @@ export default async function GalleryPage({
           }}
           empty={{
             title: "Aún no hay proyectos publicados",
-            body: "Cuando alguien comparta una entrega aprobada, aparecerá aquí para que la comunidad la vea.",
+            body: "Las entregas no se publican solas. Cuando alguien prepare su presentación en Mis proyectos y la active para Comunidad, aparecerá aquí.",
           }}
           enabled={enabled}
           hero={{
