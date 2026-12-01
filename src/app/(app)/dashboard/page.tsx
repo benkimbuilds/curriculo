@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Mail } from "lucide-react";
 
 import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { AccountMenu } from "@/components/auth/account-menu";
+import { CountPill } from "@/components/count-pill";
 import { ArrowRight, BookOpen, Check, Clock, GitBranch } from "@/components/icons";
 import { Avatar, ProgressBar, StatusPill } from "@/components/ui";
 import { formatInvestedTime, getStudentActivitySummary } from "@/app/(app)/programa/student-activity";
@@ -21,6 +23,9 @@ export default async function DashboardPage() {
   const currentLesson = summary.currentLesson ?? currentWeek.modules[0]?.lessons[0];
   const currentWeekLessons = currentWeek.modules.flatMap((module) => module.lessons).filter((lesson) => lesson.required);
   const completedInWeek = currentWeekLessons.filter((lesson) => isLessonComplete(summary.lessonState.get(lesson.id))).length;
+  const currentWeekPercent = currentWeekLessons.length
+    ? Math.round((completedInWeek / currentWeekLessons.length) * 100)
+    : null;
   const latestSubmission = context.submissions
     .filter(({ projectId }) => projectId === currentWeek.project.id)
     .sort((left, right) => right.attempt - left.attempt)[0];
@@ -57,33 +62,39 @@ export default async function DashboardPage() {
       <div className="app-content app-content--wide">
         <header className="dashboard-greeting">
           <p className="eyebrow">{today}</p>
-          <h1>Hola, {firstName}</h1>
+          <div className="dashboard-greeting__row">
+            <h1>Hola, {firstName}</h1>
+            <div className="dashboard-greeting__account">
+              <AccountMenu />
+            </div>
+          </div>
         </header>
 
-        {currentLesson ? (
-          <section className="continue-banner">
-            <div className="continue-banner__copy">
-              <div className="card-kicker">
-                <span>SEMANA {currentWeek.week}</span>
-                <StatusPill tone="warm">En curso</StatusPill>
-              </div>
-              <h2>{currentLesson.title}</h2>
-              <p>{currentLesson.summary}</p>
-              <ProgressBar
-                label={`${completedInWeek} de ${currentWeekLessons.length} lecciones completadas`}
-                value={currentWeekLessons.length ? Math.round((completedInWeek / currentWeekLessons.length) * 100) : 0}
-              />
-            </div>
-            <Link
-              className="button button--primary continue-banner__cta"
-              href={`/programa/semana/${currentWeek.week}/leccion/${currentLesson.id}`}
-            >
-              Continuar <ArrowRight />
-            </Link>
-          </section>
-        ) : null}
-
         <div className="dashboard-home">
+          <div className="dashboard-home__main">
+            {currentLesson ? (
+              <section className="continue-banner continue-banner--compact">
+                <div className="continue-banner__copy">
+                  <div className="card-kicker">
+                    <span>SEMANA {currentWeek.week}</span>
+                    {currentWeekPercent !== null ? <CountPill>{currentWeekPercent}%</CountPill> : null}
+                  </div>
+                  <h2>{currentLesson.title}</h2>
+                  <p>{currentLesson.summary}</p>
+                  <ProgressBar
+                    label={`${completedInWeek} de ${currentWeekLessons.length} lecciones completadas`}
+                    value={currentWeekLessons.length ? Math.round((completedInWeek / currentWeekLessons.length) * 100) : 0}
+                  />
+                </div>
+                <Link
+                  className="button button--primary continue-banner__cta"
+                  href={`/programa/semana/${currentWeek.week}/leccion/${currentLesson.id}`}
+                >
+                  Continuar <ArrowRight />
+                </Link>
+              </section>
+            ) : null}
+
           <section className="panel dashboard-home__courses">
             <div className="panel__header">
               <div>
@@ -141,6 +152,7 @@ export default async function DashboardPage() {
               </Link>
             </aside>
           </section>
+          </div>
 
           <aside className="dashboard-home__progress">
             <ActivityHeatmap activity={activity} compact />
