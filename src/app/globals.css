@@ -237,7 +237,7 @@ input::placeholder, textarea::placeholder { color: #9aa39f; }
   outline: none;
   transform: scale(1.08);
 }
-.sidebar__nav { display: flex; flex-direction: column; gap: 6px; }
+.sidebar__nav { display: flex; flex-direction: column; gap: 6px; position: relative; }
 .sidebar__nav a {
   align-items: center;
   border: 0;
@@ -627,6 +627,10 @@ input::placeholder, textarea::placeholder { color: #9aa39f; }
   min-width: 0;
 }
 @media (min-width: 821px) {
+  .app-frame:has(.dashboard-page) {
+    height: 100vh;
+    overflow: hidden;
+  }
   .app-main:has(.dashboard-page) {
     height: 100vh;
     overflow: hidden;
