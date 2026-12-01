@@ -18,6 +18,7 @@ type ShellRole = "student" | "staff" | "admin" | "editor";
 const studentLinks: SidebarLink[] = [
   { href: "/dashboard", label: "Inicio", icon: "home" },
   { href: "/programa", label: "Mi programa", icon: "book" },
+  { href: "/mis-proyectos", label: "Mis proyectos", icon: "folder" },
   { href: "/galeria", label: "Comunidad", icon: "grid" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];
@@ -41,6 +42,7 @@ const editorLinks: SidebarLink[] = [{ href: "/admin/curriculo", label: "Currícu
 const learningLinks: SidebarLink[] = [
   { href: "/dashboard", label: "Mi inicio", icon: "home" },
   { href: "/programa", label: "Mi programa", icon: "book" },
+  { href: "/mis-proyectos", label: "Mis proyectos", icon: "folder" },
   { href: "/galeria", label: "Comunidad", icon: "grid" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];

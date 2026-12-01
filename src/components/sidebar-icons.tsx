@@ -128,6 +128,26 @@ export function SidebarResumenIcon(props: IconProps) {
   );
 }
 
+export function SidebarMisProyectosIcon(props: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.45"
+      viewBox="0 0 24 24"
+      width="24"
+      {...props}
+    >
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l1.6 1.8H17.5A2.5 2.5 0 0 1 20 9.3v7.2A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z" />
+      <path d="M8 12.5h8M8 15.5h5" />
+    </svg>
+  );
+}
+
 export function SidebarUsuariosIcon(props: IconProps) {
   return (
     <svg

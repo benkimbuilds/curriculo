@@ -87,7 +87,7 @@ export function ProfileForm({
 
   const visibilityHint = initial.isMinor
     ? "Mientras tu cuenta esté marcada como menor de edad, el perfil permanece privado. Si es un error, contacta a tu mentor o a un administrador."
-    : "Si lo activas, cuentas verificadas podrán ver tu perfil; las entregas facilitadas solo su cohorte.";
+    : "Si lo activas, cuentas verificadas podrán ver tu perfil. Publicar cada proyecto en Comunidad se decide aparte en Mis proyectos.";
   const socialsHint = initial.isMinor
     ? "Disponible solo para cuentas mayores de edad con perfil público."
     : "Si lo activas, los íconos de LinkedIn, X e Instagram aparecerán debajo de tu GitHub en tus proyectos.";

@@ -14,6 +14,7 @@ import {
   SidebarComunidadIcon,
   SidebarInicioIcon,
   SidebarMentoriaIcon,
+  SidebarMisProyectosIcon,
   SidebarPerfilIcon,
   SidebarProgramaIcon,
   SidebarResumenIcon,
@@ -36,12 +37,13 @@ function isLinkActive(href: string, pathname: string): boolean {
 export type SidebarLink = {
   href: string;
   label: string;
-  icon: "book" | "compass" | "grid" | "home" | "message" | "people" | "shield" | "summary" | "user" | "users";
+  icon: "book" | "compass" | "folder" | "grid" | "home" | "message" | "people" | "shield" | "summary" | "user" | "users";
 };
 
 const icons: Record<SidebarLink["icon"], ComponentType<{ className?: string }>> = {
   book: SidebarProgramaIcon,
   compass: Compass,
+  folder: SidebarMisProyectosIcon,
   grid: SidebarComunidadIcon,
   home: SidebarInicioIcon,
   message: SidebarMentoriaIcon,
