@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    // Allowlist de calidades para next/image (Next 16). Incluye 90 para la galería.
-    qualities: [75, 90],
+    // Next 16 only allows listed qualities; unsupported `q` values return 400 in production.
+    // Keep in sync with every next/image `quality` prop (PhotoArc uses 75).
+    qualities: [75],
   },
   async headers() {
     return [
