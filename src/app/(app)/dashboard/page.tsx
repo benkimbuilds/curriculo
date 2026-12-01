@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { CountPill } from "@/components/count-pill";
-import { ArrowRight, BookOpen, Check, Clock, GitBranch } from "@/components/icons";
+import { ArrowRight, Check, Clock, GitBranch } from "@/components/icons";
 import { Avatar, ProgressBar, StatusPill } from "@/components/ui";
 import { formatInvestedTime, getStudentActivitySummary } from "@/app/(app)/programa/student-activity";
 import { getStudentProgressSummary, isLessonComplete, isProjectComplete, loadStudentContext } from "@/app/(app)/programa/student-data";
@@ -29,6 +29,9 @@ export default async function DashboardPage() {
   const latestSubmission = context.submissions
     .filter(({ projectId }) => projectId === currentWeek.project.id)
     .sort((left, right) => right.attempt - left.attempt)[0];
+  const canSubmitWeeklyProject =
+    Boolean(latestSubmission) ||
+    (currentWeekLessons.length > 0 && completedInWeek >= currentWeekLessons.length);
   const firstName = context.user.name.trim().split(/\s+/)[0] || context.user.name;
   const today = new Intl.DateTimeFormat("es-MX", {
     weekday: "long",
@@ -59,7 +62,7 @@ export default async function DashboardPage() {
   })();
 
   return (
-      <div className="app-content app-content--wide">
+      <div className="app-content app-content--wide dashboard-page">
         <header className="dashboard-greeting">
           <p className="eyebrow">{today}</p>
           <div className="dashboard-greeting__row">
@@ -98,8 +101,7 @@ export default async function DashboardPage() {
           <section className="panel dashboard-home__courses">
             <div className="panel__header">
               <div>
-                <p className="eyebrow">Tu ruta</p>
-                <h2>Semanas en curso</h2>
+                <h2>Sesiones</h2>
               </div>
               <Link className="text-link" href="/programa">
                 Ver mapa <ArrowRight />
@@ -138,24 +140,44 @@ export default async function DashboardPage() {
                 </Link>
               ))}
             </div>
-
-            <aside className="dashboard-project-strip">
-              <div>
-                <p className="eyebrow">Proyecto semanal</p>
-                <strong>{currentWeek.project.title}</strong>
-                <span>
-                  <GitBranch /> {latestSubmission ? `Intento ${latestSubmission.attempt}` : "Sin entrega"}
-                </span>
-              </div>
-              <Link className="button button--secondary" href={`/proyectos/${currentWeek.week}/entrega`}>
-                {latestSubmission ? "Ver entrega" : "Entregar"} <ArrowRight />
-              </Link>
-            </aside>
           </section>
           </div>
 
           <aside className="dashboard-home__progress">
             <ActivityHeatmap activity={activity} compact />
+
+            <aside className={`dashboard-project-strip${canSubmitWeeklyProject ? "" : " is-locked"}`}>
+              <div>
+                <p className="eyebrow">Proyecto semanal</p>
+                <strong>{currentWeek.project.title}</strong>
+                <span>
+                  {canSubmitWeeklyProject ? (
+                    <>
+                      <GitBranch /> {latestSubmission ? `Intento ${latestSubmission.attempt}` : "Listo para entregar"}
+                    </>
+                  ) : (
+                    <>
+                      <Lock aria-hidden="true" size={13} /> Completa las lecciones requeridas ({completedInWeek}/
+                      {currentWeekLessons.length})
+                    </>
+                  )}
+                </span>
+              </div>
+              {canSubmitWeeklyProject ? (
+                <Link className="button button--secondary" href={`/proyectos/${currentWeek.week}/entrega`}>
+                  {latestSubmission ? "Ver entrega" : "Entregar"} <ArrowRight />
+                </Link>
+              ) : (
+                <button
+                  aria-label="Proyecto bloqueado hasta completar las lecciones requeridas"
+                  className="button button--secondary"
+                  disabled
+                  type="button"
+                >
+                  <Lock aria-hidden="true" size={14} /> Bloqueado
+                </button>
+              )}
+            </aside>
 
             <div className="progress-tiles">
               <article className="progress-tile">
@@ -230,23 +252,6 @@ export default async function DashboardPage() {
             ) : null}
           </div>
         ) : null}
-
-        <section className="dashboard-bottom">
-          <div>
-            <h2>Tu ruta completa</h2>
-            <p>
-              {summary.completedLessons} de {summary.totalLessons} lecciones · {summary.passedProjects} proyectos
-              aprobados.
-            </p>
-          </div>
-          <div className="big-progress">
-            <strong>{summary.percent}%</strong>
-            <ProgressBar value={summary.percent} />
-          </div>
-          <Link className="button button--ghost" href="/programa">
-            <BookOpen /> Ver mapa completo
-          </Link>
-        </section>
       </div>
   );
 }
