@@ -21,6 +21,7 @@ import { recordAuditEvent } from "@/modules/audit/service";
 import { hashPassword } from "@/modules/auth/password";
 import { requirePermission } from "@/modules/authorization/service";
 import type { PlatformRole } from "@/modules/authorization/policy";
+import { provisionVerifiedLearner } from "@/modules/enrollment/service";
 import { enqueueMail } from "@/modules/mail/outbox";
 import { adminCreatedAccountEmail } from "@/modules/mail/templates";
 import { getEnvironment } from "@/shared/env";
@@ -208,6 +209,14 @@ export async function createUserAsAdmin(
 
     return createdUser;
   });
+
+  // Verified students (or accounts without roles yet) get profile + self-paced enrollment now,
+  // so the first dashboard visit does not depend on the email-verification hook.
+  const needsLearningProvision =
+    emailVerified && (uniqueRoles.length === 0 || uniqueRoles.includes("student"));
+  if (needsLearningProvision) {
+    await provisionVerifiedLearner(created.id);
+  }
 
   return {
     userId: created.id,
@@ -483,6 +492,7 @@ export type AdminUserListItem = {
   emailVerified: boolean;
   isActive: boolean;
   createdAt: Date;
+  lastAccessAt: Date | null;
   roles: PlatformRole[];
   enrollment: { mode: "self_paced" | "facilitated"; status: string } | null;
 };
@@ -560,7 +570,7 @@ export async function listPaginatedAdminUsers({
     .offset(offset);
 
   const userIds = accounts.map((a) => a.id);
-  const [rolesRows, enrollmentRows] = userIds.length
+  const [rolesRows, enrollmentRows, lastAccessRows] = userIds.length
     ? await Promise.all([
         db
           .select({ userId: roleAssignments.userId, role: roleAssignments.role })
@@ -579,8 +589,16 @@ export async function listPaginatedAdminUsers({
           })
           .from(enrollments)
           .where(inArray(enrollments.userId, userIds)),
+        db
+          .select({
+            userId: authSession.userId,
+            lastAccessAt: sql<Date>`max(${authSession.updatedAt})`.as("last_access_at"),
+          })
+          .from(authSession)
+          .where(inArray(authSession.userId, userIds))
+          .groupBy(authSession.userId),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const rolesByUser = new Map<string, PlatformRole[]>();
   for (const row of rolesRows) {
@@ -596,9 +614,17 @@ export async function listPaginatedAdminUsers({
     }
   }
 
+  const lastAccessByUser = new Map<string, Date>();
+  for (const row of lastAccessRows) {
+    if (row.lastAccessAt) {
+      lastAccessByUser.set(row.userId, new Date(row.lastAccessAt));
+    }
+  }
+
   return {
     items: accounts.map((accountItem) => ({
       ...accountItem,
+      lastAccessAt: lastAccessByUser.get(accountItem.id) ?? null,
       roles: rolesByUser.get(accountItem.id) ?? [],
       enrollment: enrollmentByUser.get(accountItem.id) ?? null,
     })),

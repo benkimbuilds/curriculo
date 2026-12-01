@@ -31,6 +31,12 @@ const roleLabels: Record<PlatformRole, string> = {
 
 const PAGE_SIZE = 10;
 
+const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" });
+const lastAccessFormatter = new Intl.DateTimeFormat("es-MX", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 function isPlatformRole(value: string | undefined): value is PlatformRole {
   return Boolean(value && value in roleLabels);
 }
@@ -105,6 +111,7 @@ export default async function AdminUsersPage({
             { label: "Roles" },
             { label: "Programa" },
             { label: "Registro" },
+            { label: "Último acceso" },
             { className: "data-table__action", label: <span className="sr-only">Abrir</span> },
           ]}
         >
@@ -160,10 +167,17 @@ export default async function AdminUsersPage({
               </td>
               <td>
                 <time dateTime={account.createdAt.toISOString()}>
-                  {new Intl.DateTimeFormat("es-MX", { dateStyle: "medium" }).format(
-                    account.createdAt,
-                  )}
+                  {dateFormatter.format(account.createdAt)}
                 </time>
+              </td>
+              <td>
+                {account.lastAccessAt ? (
+                  <time dateTime={account.lastAccessAt.toISOString()}>
+                    {lastAccessFormatter.format(account.lastAccessAt)}
+                  </time>
+                ) : (
+                  <small>Sin acceso</small>
+                )}
               </td>
               <td className="data-table__action">
                 <span className="user-directory__quick-actions">

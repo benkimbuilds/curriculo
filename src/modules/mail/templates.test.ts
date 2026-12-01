@@ -28,6 +28,8 @@ describe("mail templates", () => {
     expect(message.html).not.toContain("ya está creada");
     expect(message.html).toContain("Verificar correo");
     expect(message.html).toContain("iquiti.mx");
+    expect(message.html).toContain("Academia");
+    expect(message.html).toContain("/brand/iquiti/logotipo-Iquiti.png");
     expect(message.html).toContain("Manrope");
     expect(message.html).toContain("#583877");
     expect(message.html).toContain("#B2F3BD");

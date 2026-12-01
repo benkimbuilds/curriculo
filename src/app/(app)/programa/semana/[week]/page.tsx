@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
-import { ArrowRight, Check, Clock, GitBranch, Lightbulb } from "@/components/icons";
+import { ArrowRight, BookOpen, Check, Clock, GitBranch, Lightbulb } from "@/components/icons";
 import { LessonRow, ProgressBar, StatusPill } from "@/components/ui";
 import { isLessonComplete, loadStudentContext } from "../../student-data";
 
@@ -52,7 +52,53 @@ export default async function WeekPage({ params }: { params: Promise<{ week: str
             <article className="tip-card"><Lightbulb /><div><strong>Trabaja a tu ritmo</strong><p>Las horas son una guía, no una fecha límite. Lo importante es practicar y entender.</p></div></article>
           </aside>
         </div>
-        {libraryModules.length ? <section className="panel odin-week-library"><p className="eyebrow">Currículo ampliado</p><h2>Profundización y proyectos de práctica</h2><p>Estos materiales completan la cobertura de Odin. Puedes guardar su avance, pero no cambian el porcentaje de la ruta guiada. Cada proyecto de práctica tiene sus propios requisitos; su entrega no usa el evaluador del proyecto semanal.</p>{libraryModules.map((module) => <details className="odin-course" key={module.id}><summary>{module.title}<span>{module.lessons.length} materiales</span></summary><div className="lesson-list">{module.lessons.map((lesson) => <LessonRow key={lesson.id} title={lesson.title} href={`/programa/semana/${number}/leccion/${lesson.id}`} meta={`${lesson.kind === "lab" ? "Proyecto de práctica" : "Lección"} · ${lesson.estimatedMinutes} min`} status={isLessonComplete(lessonState.get(lesson.id)) ? "done" : "upcoming"} />)}</div></details>)}<Link className="text-link" href="/programa/biblioteca">Ver todas las materias <ArrowRight /></Link></section> : null}
+        {libraryModules.length ? (
+          <section className="panel odin-week-library">
+            <div className="odin-week-library__header">
+              <div className="odin-week-library__intro">
+                <span className="odin-week-library__icon" aria-hidden="true">
+                  <BookOpen />
+                </span>
+                <div>
+                  <p className="eyebrow">Currículo ampliado</p>
+                  <h2>Profundización y práctica</h2>
+                  <p>Materiales opcionales de Odin. Puedes guardar avance; no cambian el porcentaje de la ruta guiada.</p>
+                </div>
+              </div>
+              <Link className="text-link" href="/programa/biblioteca">
+                Ver biblioteca <ArrowRight />
+              </Link>
+            </div>
+
+            <div className="odin-week-library__list">
+              {libraryModules.map((module) => (
+                <details className="odin-course" key={module.id}>
+                  <summary>
+                    <span className="odin-course__title">{module.title}</span>
+                    <span className="odin-course__count">
+                      {module.lessons.length} {module.lessons.length === 1 ? "material" : "materiales"}
+                    </span>
+                  </summary>
+                  <div className="lesson-list">
+                    {module.lessons.map((lesson) => (
+                      <LessonRow
+                        key={lesson.id}
+                        title={lesson.title}
+                        href={`/programa/semana/${number}/leccion/${lesson.id}`}
+                        meta={`${lesson.kind === "lab" ? "Proyecto de práctica" : "Lección"} · ${lesson.estimatedMinutes} min`}
+                        status={isLessonComplete(lessonState.get(lesson.id)) ? "done" : "upcoming"}
+                      />
+                    ))}
+                  </div>
+                </details>
+              ))}
+            </div>
+
+            <p className="odin-week-library__note">
+              Los proyectos de práctica tienen requisitos propios y no usan el evaluador del proyecto semanal.
+            </p>
+          </section>
+        ) : null}
       </div>
   );
 }

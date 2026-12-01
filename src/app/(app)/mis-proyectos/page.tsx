@@ -54,7 +54,7 @@ export default async function MyProjectsPage() {
       </header>
 
       {projects.length === 0 ? (
-        <section className="panel my-projects-empty">
+        <section className="my-projects-empty" aria-label="Sin entregas">
           <h2>Todavía no hay entregas</h2>
           <p>Cuando envíes un proyecto desde tu programa, aparecerá aquí para que prepares su presentación.</p>
           <Link className="button button--primary" href="/programa">

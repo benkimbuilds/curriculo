@@ -3,6 +3,8 @@
  * Colores y tipografía alineados a la landing Iquiti; solo tablas + inline CSS.
  */
 
+import { getEnvironment } from "@/shared/env";
+
 /** Tokens de marca (src/styles/tokens.css) — valores literales para email. */
 const brand = {
   canvas: "#F6F6F6",
@@ -20,7 +22,13 @@ const brand = {
   /** Manrope no carga en Gmail; la pila cae a system sans como en la landing. */
   sans: "Manrope, Helvetica Neue, Helvetica, Arial, sans-serif",
   domain: "iquiti.mx",
+  logoPath: "/brand/iquiti/logotipo-Iquiti.png",
 } as const;
+
+function brandLogoUrl(): string {
+  const base = getEnvironment().BETTER_AUTH_URL.replace(/\/$/, "");
+  return `${base}${brand.logoPath}`;
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -57,8 +65,28 @@ function renderTransactionalEmailLayout(options: TransactionalEmailLayoutOptions
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" bgcolor="${brand.paper}" style="width:100%; max-width:560px; background-color:${brand.paper}; border:1px solid ${brand.line};">
 
         <tr>
-          <td style="padding:28px 40px; border-bottom:1px solid ${brand.line}; font-family:${brand.sans}; font-size:11px; font-weight:500; color:${brand.muted}; letter-spacing:0.14em; text-transform:uppercase;">
-            <span style="color:${brand.purple};">&#9679;</span>&nbsp;&nbsp;${brand.domain}
+          <td style="padding:24px 40px; border-bottom:1px solid ${brand.line};">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td valign="middle" style="padding:0;">
+                  <a href="https://${brand.domain}" style="text-decoration:none;">
+                    <img
+                      src="${brandLogoUrl()}"
+                      width="88"
+                      height="33"
+                      alt="Iquiti"
+                      style="display:block; width:88px; height:auto; border:0; outline:none; text-decoration:none;"
+                    />
+                  </a>
+                </td>
+                <td width="12" style="width:12px; font-size:0; line-height:0;">&nbsp;</td>
+                <td width="1" bgcolor="${brand.line}" style="width:1px; background-color:${brand.line}; font-size:0; line-height:0;">&nbsp;</td>
+                <td width="12" style="width:12px; font-size:0; line-height:0;">&nbsp;</td>
+                <td valign="middle" style="font-family:${brand.sans}; font-size:13px; font-weight:650; color:${brand.muted}; letter-spacing:0.06em; text-transform:uppercase; line-height:1;">
+                  Academia
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
 

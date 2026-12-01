@@ -407,7 +407,7 @@
 }
 .photo-arc-card {
   position: relative;
-  flex: 0 0 clamp(12rem, 46vw, 15.5rem);
+  flex: 0 0 clamp(15rem, 58vw, 21rem);
   aspect-ratio: 3 / 4;
   scroll-snap-align: center;
   overflow: hidden;
@@ -423,9 +423,10 @@
 }
 [data-arc="live"] .photo-arc-stage {
   position: relative;
-  height: clamp(20rem, 42vw, 28rem);
-  perspective: 1250px;
-  perspective-origin: 50% 42%;
+  /* Alto justo para la tarjeta central; evita el vacío morado arriba/abajo. */
+  height: clamp(22rem, 46vw, 30rem);
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
   touch-action: pan-y;
 }
 [data-arc="live"] .photo-arc-track {
@@ -441,8 +442,8 @@
   top: 50%;
   left: 50%;
   flex: none;
-  /* Tope ~15.5rem: el recorte 3:4 de las fuentes (~744px) basta en pantallas 3x */
-  width: clamp(11.5rem, 18vw, 15.5rem);
+  /* Tope ~21rem: las fuentes 3:4 (~744px) siguen nítidas hasta ~2x */
+  width: clamp(14rem, 24vw, 21rem);
   transform-style: preserve-3d;
   will-change: transform;
 }
