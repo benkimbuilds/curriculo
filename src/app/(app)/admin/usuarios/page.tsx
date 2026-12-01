@@ -19,6 +19,7 @@ import type { PlatformRole } from "@/modules/authorization/policy";
 import { requirePermission } from "@/modules/authorization/service";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { CreateUserModal } from "./create-user-modal";
+import { DeletedUserToast } from "./deleted-toast";
 import { UserQuickActions } from "./user-quick-actions";
 
 const roleLabels: Record<PlatformRole, string> = {
@@ -44,7 +45,7 @@ function isPlatformRole(value: string | undefined): value is PlatformRole {
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ buscar?: string; rol?: string; pagina?: string }>;
+  searchParams: Promise<{ buscar?: string; rol?: string; pagina?: string; eliminado?: string }>;
 }) {
   const session = await getCurrentSession();
   if (!session) redirect("/iniciar-sesion");
@@ -56,6 +57,7 @@ export default async function AdminUsersPage({
   const parsedPage = Number.parseInt(query.pagina ?? "1", 10);
   const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const roleFilter = isPlatformRole(query.rol) ? query.rol : undefined;
+  const showDeletedToast = query.eliminado === "1";
 
   const { items, totalCount, page, pageSize, totalPages } = await listPaginatedAdminUsers({
     organizationId,
@@ -67,6 +69,7 @@ export default async function AdminUsersPage({
 
   return (
     <div className="app-content app-content--wide">
+      <DeletedUserToast show={showDeletedToast} />
       <header className="user-directory__header">
         <div>
           <p className="eyebrow">Administración</p>

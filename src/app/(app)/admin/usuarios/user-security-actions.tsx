@@ -63,13 +63,8 @@ export function UserSecurityActions({
   }, [toggleState, router]);
 
   useEffect(() => {
-    if (deleteState.status === "success" && deleteState.deleted) {
-      toast.success(deleteState.message);
-      router.push("/admin/usuarios");
-      router.refresh();
-    }
     if (deleteState.status === "error") toast.error(deleteState.message);
-  }, [deleteState, router]);
+  }, [deleteState]);
 
   async function copyPassword(value: string) {
     try {
