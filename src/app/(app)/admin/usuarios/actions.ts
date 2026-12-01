@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireCurrentSession } from "@/modules/auth/session";
@@ -233,6 +234,7 @@ export async function hardDeleteUserAction(
   _previous: HardDeleteUserActionState,
   formData: FormData,
 ): Promise<HardDeleteUserActionState> {
+  let deletedUserId: string | undefined;
   try {
     const input = z
       .object({
@@ -257,14 +259,7 @@ export async function hardDeleteUserAction(
       organizationId,
       targetUserId: input.userId,
     });
-
-    revalidatePath("/admin/usuarios");
-    revalidatePath("/admin");
-    return {
-      status: "success",
-      message: "Usuario eliminado permanentemente.",
-      deleted: true,
-    };
+    deletedUserId = input.userId;
   } catch (error) {
     if (error instanceof ApplicationError) {
       return { status: "error", message: error.message };
@@ -274,4 +269,10 @@ export async function hardDeleteUserAction(
     }
     return { status: "error", message: "No pudimos eliminar la cuenta. Inténtalo de nuevo." };
   }
+
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/admin");
+  if (deletedUserId) revalidatePath(`/admin/usuarios/${deletedUserId}`);
+  // Leave the deleted detail page immediately — returning state would re-render it and freeze the UI.
+  redirect("/admin/usuarios?eliminado=1");
 }
