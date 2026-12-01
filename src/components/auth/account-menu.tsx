@@ -2,7 +2,7 @@
 
 import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAppSession } from "@/components/session/app-session-provider";
@@ -49,17 +49,6 @@ export function AccountMenu() {
         </button>
       </div>
     </details>
-  );
-}
-
-export function AppTopbar() {
-  const pathname = usePathname();
-  if (pathname !== "/dashboard") return null;
-
-  return (
-    <header className="app-topbar">
-      <AccountMenu />
-    </header>
   );
 }
 

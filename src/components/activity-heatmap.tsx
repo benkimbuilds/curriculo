@@ -11,7 +11,6 @@ export function ActivityHeatmap({
     <section className={`activity-card${compact ? " activity-card--compact" : ""}`} aria-label="Registro de actividad">
       <div className="activity-card__header">
         <div>
-          <p className="eyebrow">Tu ritmo</p>
           <h2>Actividad</h2>
         </div>
         <div className="activity-card__total">

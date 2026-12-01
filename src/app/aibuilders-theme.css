@@ -106,7 +106,6 @@ body:not(:has([data-iquiti-home])) ::selection { background: #b2f3bd; color: #00
 .sidebar__nav a[aria-current="page"] { font-weight: 650; }
 .sidebar__nav > a > svg,
 .sidebar__nav .program-navigation__toggle > svg { flex: 0 0 19px; height: 19px; width: 19px; }
-.app-topbar { padding-top: 20px; }
 .sidebar__nav { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
 .program-navigation__toggle { align-items: center; background: transparent; border: 0; border-radius: 10px; color: #666; display: flex; font-size: 14px; font-weight: 550; gap: 11px; padding: 13px 12px; text-align: left; width: 100%; }
 .program-navigation__toggle:hover, .program-navigation__toggle.is-active { background: #f4f4f4; color: #111; }
