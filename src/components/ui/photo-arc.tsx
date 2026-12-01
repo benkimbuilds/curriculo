@@ -176,7 +176,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
                   alt={item.image.alt || item.caption}
                   fill
                   sizes="(min-width: 75rem) 15.5rem, (min-width: 40rem) 46vw, 70vw"
-                  quality={90}
+                  quality={75}
                   priority={index === 0}
                   draggable={false}
                   className="object-cover saturate-[0.35] contrast-[1.08] transition-[filter,transform] duration-(--iq-duration-slow) ease-out motion-safe:group-hover/card:scale-[1.02] group-hover/card:saturate-100"
