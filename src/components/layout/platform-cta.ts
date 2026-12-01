@@ -1,8 +1,9 @@
 import { site } from "@/config/site";
 
 /**
- * Destino único del CTA de la Academia. Con URL configurada lleva a la plataforma;
- * sin ella, a la sección #academia (nunca a un enlace roto).
+ * Destino por defecto del CTA de la Academia (visitantes sin sesión).
+ * Con `ACADEMY_PLATFORM_URL` sale a esa plataforma; si no, a iniciar sesión.
+ * Si hay sesión, las páginas deben preferir `resolvePublicAccountCta()` (dashboard / equipo).
  * `shortLabel` es la acción del header y del menú móvil; `label` describe el destino en el footer.
  */
 export const platformCta = site.academy.platformUrl

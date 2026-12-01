@@ -4,7 +4,16 @@ import { and, desc, eq, gt, isNull, lte, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db";
-import { announcements, cohorts, cohortSchedules, enrollments, lessonProgress, submissions, weekProgress } from "@/db/schema";
+import {
+  announcements,
+  cohorts,
+  cohortSchedules,
+  enrollments,
+  lessonProgress,
+  programVersions,
+  submissions,
+  weekProgress,
+} from "@/db/schema";
 import { getCurrentSession } from "@/modules/auth/session";
 import { getRoleHomeDestination, hasLearningAccess } from "@/modules/authorization/navigation";
 import { loadAuthorizationContext } from "@/modules/authorization/service";
@@ -43,21 +52,31 @@ export async function loadStudentContext(
     findActiveEnrollment(currentSession.user.id),
   ]);
   // Fresh verified accounts may lack role/enrollment until provisioning runs.
+  // After provisioning, load the enrollment by id — findActiveEnrollment is React-cached
+  // for this request and would keep returning the pre-provision miss.
+  async function loadEnrollmentById(enrollmentId: string) {
+    const [record] = await db
+      .select({ enrollment: enrollments, contentVersion: programVersions.version })
+      .from(enrollments)
+      .innerJoin(programVersions, eq(programVersions.id, enrollments.programVersionId))
+      .where(eq(enrollments.id, enrollmentId))
+      .limit(1);
+    return record;
+  }
+
   if (!hasLearningAccess(authorization.organizationRoles, Boolean(enrollmentWithVersion))) {
     if (authorization.organizationRoles.length === 0) {
-      await provisionVerifiedLearner(currentSession.user.id);
-      [authorization, enrollmentWithVersion] = await Promise.all([
-        loadAuthorizationContext(currentSession.user.id, organizationId),
-        findActiveEnrollment(currentSession.user.id),
-      ]);
+      const provisioned = await provisionVerifiedLearner(currentSession.user.id);
+      authorization = await loadAuthorizationContext(currentSession.user.id, organizationId);
+      enrollmentWithVersion = await loadEnrollmentById(provisioned.enrollmentId);
     }
     if (!hasLearningAccess(authorization.organizationRoles, Boolean(enrollmentWithVersion))) {
       redirect(getRoleHomeDestination(authorization.organizationRoles, Boolean(enrollmentWithVersion)).href);
     }
   }
   if (!enrollmentWithVersion) {
-    await provisionVerifiedLearner(currentSession.user.id);
-    enrollmentWithVersion = await findActiveEnrollment(currentSession.user.id);
+    const provisioned = await provisionVerifiedLearner(currentSession.user.id);
+    enrollmentWithVersion = await loadEnrollmentById(provisioned.enrollmentId);
   }
   if (!enrollmentWithVersion) throw new Error("No se pudo preparar tu inscripción.");
   const { enrollment, contentVersion } = enrollmentWithVersion;

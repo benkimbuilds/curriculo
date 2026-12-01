@@ -10,7 +10,13 @@ import { academia } from "@/content/home";
  * Academia de Tecnología y acceso a su plataforma. El bloque de acceso es la única superficie
  * verde de la página (efecto Von Restorff): la acción principal se distingue sin competir.
  */
-export function Academia({ platformHref = platformCta.href }: { platformHref?: string }) {
+export function Academia({
+  platformHref = platformCta.href,
+  platformCtaLabel = academia.platform.cta,
+}: {
+  platformHref?: string;
+  platformCtaLabel?: string;
+}) {
   return (
     <Section id="academia" surface="white" labelledBy="academia-title" className="overflow-hidden py-14 lg:py-20">
       {/* eager: al entrar por #academia esta marca de agua queda en el primer viewport y es el LCP.
@@ -71,10 +77,9 @@ export function Academia({ platformHref = platformCta.href }: { platformHref?: s
             <p className="type-lead mt-6 max-w-[44ch] text-fg-muted">{academia.platform.body}</p>
           </div>
           <div className="lg:col-span-4 lg:justify-self-end">
-            {/* Destino único (platformCta): con plataforma configurada sale a ella; sin ella, a la
-                sección. Nunca un enlace roto. */}
+            {/* Con sesión activa el home pasa el destino del rol (dashboard / equipo); sin sesión, login. */}
             <ButtonLink href={platformHref} className="w-full sm:w-auto">
-              {academia.platform.cta}
+              {platformCtaLabel}
             </ButtonLink>
           </div>
         </div>

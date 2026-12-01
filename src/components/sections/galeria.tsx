@@ -8,7 +8,13 @@ export function Galeria() {
   if (galleryItems.length === 0) return null;
 
   return (
-    <Section id="galeria" surface="brand" labelledBy="galeria-title">
+    <Section
+      id="galeria"
+      surface="brand"
+      labelledBy="galeria-title"
+      padded={false}
+      className="pt-12 pb-16 lg:pt-14 lg:pb-20"
+    >
       <div aria-hidden="true" className="grid-dots absolute inset-0 -z-10" />
       <Container>
         <SectionHeader
@@ -19,7 +25,7 @@ export function Galeria() {
           lead={galeria.lead}
         />
       </Container>
-      <PhotoArc items={galleryItems} className="mt-16 lg:mt-24" />
+      <PhotoArc items={galleryItems} className="mt-6 lg:mt-8" />
     </Section>
   );
 }

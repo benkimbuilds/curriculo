@@ -8,7 +8,9 @@ import { Hero } from "@/components/sections/hero";
 import { SiteShell } from "@/components/layout/site-shell";
 import { platformCta } from "@/components/layout/platform-cta";
 import { site } from "@/config/site";
+import { academia } from "@/content/home";
 import { faqItems } from "@/content/faq";
+import { resolvePublicAccountCta } from "@/modules/authorization/account-link";
 
 export const metadata: Metadata = {
   title: "Iquiti — Centro de Innovación y Academia de Tecnología",
@@ -52,14 +54,22 @@ function StructuredData() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const account = await resolvePublicAccountCta();
+  const platformHref = platformCta.external ? platformCta.href : account.accountHref;
+  const platformLabel = platformCta.external ? platformCta.shortLabel : account.accountLabel;
+  const academiaCtaLabel =
+    platformCta.external || account.accountHref === "/iniciar-sesion"
+      ? academia.platform.cta
+      : account.accountLabel;
+
   return (
-    <SiteShell page="home">
+    <SiteShell page="home" platformHref={platformHref} platformLabel={platformLabel}>
       <StructuredData />
       <main id="contenido" tabIndex={-1} className="outline-none">
         <Hero />
         <Centro />
-        <Academia platformHref={platformCta.href} />
+        <Academia platformHref={platformHref} platformCtaLabel={academiaCtaLabel} />
         <Aliados />
         <Galeria />
         <Faq />

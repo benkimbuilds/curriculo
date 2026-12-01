@@ -10,7 +10,7 @@ type PhotoArcProps = {
   className?: string;
 };
 
-const SPREAD = 34; // grados entre fotos vecinas
+const SPREAD = 30; // grados entre fotos vecinas (un poco menos con tarjetas más grandes)
 const DRIFT = 0.18; // fotos por segundo en reposo
 
 /**
@@ -53,7 +53,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
     let startX = 0;
     let startTarget = 0;
 
-    const radius = () => Math.min(460, Math.max(200, stage.clientWidth * 0.32));
+    const radius = () => Math.min(580, Math.max(240, stage.clientWidth * 0.36));
 
     const place = () => {
       const r = radius();
@@ -175,7 +175,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
                   src={item.image.src}
                   alt={item.image.alt || item.caption}
                   fill
-                  sizes="(min-width: 75rem) 15.5rem, (min-width: 40rem) 46vw, 70vw"
+                  sizes="(min-width: 75rem) 21rem, (min-width: 40rem) 52vw, 78vw"
                   quality={75}
                   priority={index === 0}
                   draggable={false}

@@ -40,12 +40,15 @@ export function SignInForm({ returnTo = "/dashboard" }: { returnTo?: string }) {
     const safeReturnTo = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/dashboard";
     try {
       const result = await authClient.signIn.email({ email: String(data.get("email")), password: String(data.get("password")), callbackURL: safeReturnTo });
-      if (result.error) return toast.error("No pudimos iniciar sesión. Revisa tu correo, contraseña y verificación.");
-      toast.success("Sesión iniciada.");
+      if (result.error) {
+        toast.error("No pudimos iniciar sesión. Revisa tu correo, contraseña y verificación.");
+        setState({ pending: false });
+        return;
+      }
+      // Keep pending until navigation completes so the button doesn't flicker.
       window.location.assign(safeReturnTo);
     } catch {
       toast.error("No pudimos iniciar sesión. Intenta de nuevo.");
-    } finally {
       setState({ pending: false });
     }
   }
