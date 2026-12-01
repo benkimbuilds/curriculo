@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 
 import { Check, ExternalLink, GitBranch } from "@/components/icons";
-import { Avatar, StatusPill } from "@/components/ui";
+import { CountPill } from "@/components/count-pill";
+import { Avatar } from "@/components/ui";
 import { getCurrentSession } from "@/modules/auth/session";
 import { getOwnProfile } from "@/modules/community/db-profile";
 
@@ -20,22 +21,19 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <div className="profile-hero__copy">
             <div className="profile-hero__title-row">
               <div>
-                <p className="eyebrow">Tu cuenta</p>
                 <h1>{profile.chosenName}</h1>
               </div>
               <div className="profile-hero__pills">
-                <StatusPill tone={profile.emailVerified ? "good" : "warm"}>
+                <CountPill>
                   {profile.emailVerified ? <Check /> : null}
-                  {profile.emailVerified ? "Correo verificado" : "Verificación pendiente"}
-                </StatusPill>
-                <StatusPill tone={profile.profileVisible ? "info" : "neutral"}>{visibilityLabel}</StatusPill>
+                  {profile.emailVerified ? "Cuenta activa" : "Verificación pendiente"}
+                </CountPill>
+                <CountPill>{visibilityLabel}</CountPill>
               </div>
             </div>
-            <p className="profile-hero__bio">{profile.bio || "Agrega una breve presentación para la comunidad."}</p>
+            {profile.bio ? <p className="profile-hero__bio">{profile.bio}</p> : null}
             <p className="profile-hero__context">
               <span>{profile.email}</span>
-              <span aria-hidden="true">·</span>
-              <span>Cuenta: {profile.accountName}</span>
               {profile.githubUsername ? (
                 <>
                   <span aria-hidden="true">·</span>
@@ -43,28 +41,20 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                     <GitBranch /> {profile.githubUsername} <ExternalLink />
                   </a>
                 </>
-              ) : (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>GitHub sin vincular</span>
-                </>
-              )}
+              ) : null}
             </p>
           </div>
         </header>
 
         <section className="profile-editor" aria-labelledby="profile-editor-title">
-          <div className="profile-editor__header">
-            <div>
-              <p className="eyebrow">Información visible</p>
-              <h2 id="profile-editor-title">Edita cómo te presentas</h2>
-            </div>
-          </div>
-
           <ProfileForm
             initial={{
               chosenName: profile.chosenName,
               githubUsername: profile.githubUsername,
+              linkedinUrl: profile.linkedinUrl,
+              xHandle: profile.xHandle,
+              instagramHandle: profile.instagramHandle,
+              showSocialLinks: profile.showSocialLinks,
               bio: profile.bio,
               profileVisible: profile.profileVisible,
               isMinor: profile.isMinor,

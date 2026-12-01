@@ -12,6 +12,10 @@ export interface OwnProfile {
   chosenName: string;
   bio: string;
   githubUsername: string;
+  linkedinUrl: string;
+  xHandle: string;
+  instagramHandle: string;
+  showSocialLinks: boolean;
   profileVisible: boolean;
   isMinor: boolean;
 }
@@ -29,6 +33,10 @@ export async function getOwnProfile(
       chosenName: profiles.chosenName,
       bio: profiles.bio,
       githubUsername: profiles.githubUsername,
+      linkedinUrl: profiles.linkedinUrl,
+      xHandle: profiles.xHandle,
+      instagramHandle: profiles.instagramHandle,
+      showSocialLinks: profiles.showSocialLinks,
       profileVisible: profiles.profileVisible,
       isMinor: profiles.isMinor,
     })
@@ -37,12 +45,18 @@ export async function getOwnProfile(
     .where(eq(user.id, userId))
     .limit(1);
   if (!row) throw new ResourceNotFoundError("Profile");
+  const isMinor = row.isMinor ?? true;
+  const profileVisible = isMinor === false && (row.profileVisible ?? false);
   return {
     ...row,
     chosenName: row.chosenName ?? row.accountName,
     bio: row.bio ?? "",
     githubUsername: row.githubUsername ?? "",
-    profileVisible: row.isMinor === false && (row.profileVisible ?? false),
-    isMinor: row.isMinor ?? true,
+    linkedinUrl: row.linkedinUrl ?? "",
+    xHandle: row.xHandle ?? "",
+    instagramHandle: row.instagramHandle ?? "",
+    showSocialLinks: profileVisible && (row.showSocialLinks ?? false),
+    profileVisible,
+    isMinor,
   };
 }
