@@ -65,24 +65,23 @@ function renderTransactionalEmailLayout(options: TransactionalEmailLayoutOptions
       <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" bgcolor="${brand.paper}" style="width:100%; max-width:560px; background-color:${brand.paper}; border:1px solid ${brand.line};">
 
         <tr>
-          <td style="padding:32px 40px; border-bottom:1px solid ${brand.line};">
+          <td style="padding:40px 40px 36px 40px; border-bottom:1px solid ${brand.line};">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td valign="middle" style="padding:0 4px 0 0;">
-                  <a href="https://${brand.domain}" style="text-decoration:none;">
+                <td valign="middle" style="padding:0; vertical-align:middle;">
+                  <a href="https://${brand.domain}" style="text-decoration:none; border:0; line-height:0;">
                     <img
                       src="${brandLogoUrl()}"
-                      width="120"
-                      height="49"
+                      width="92"
                       alt="Iquiti"
-                      style="display:block; width:120px; max-width:120px; height:auto; border:0; outline:none; text-decoration:none;"
+                      style="display:block; width:92px; max-width:92px; height:auto; border:0; outline:none; text-decoration:none;"
                     />
                   </a>
                 </td>
-                <td width="16" style="width:16px; font-size:0; line-height:0;">&nbsp;</td>
-                <td width="1" bgcolor="${brand.line}" style="width:1px; background-color:${brand.line}; font-size:0; line-height:0;">&nbsp;</td>
-                <td width="16" style="width:16px; font-size:0; line-height:0;">&nbsp;</td>
-                <td valign="middle" style="padding:0 0 0 2px; font-family:${brand.sans}; font-size:14px; font-weight:650; color:${brand.muted}; letter-spacing:0.06em; text-transform:uppercase; line-height:1;">
+                <td width="14" style="width:14px; font-size:0; line-height:0;">&nbsp;</td>
+                <td width="1" bgcolor="${brand.line}" style="width:1px; height:18px; background-color:${brand.line}; font-size:0; line-height:0;">&nbsp;</td>
+                <td width="14" style="width:14px; font-size:0; line-height:0;">&nbsp;</td>
+                <td valign="middle" style="padding:0; font-family:${brand.sans}; font-size:13px; font-weight:650; color:${brand.muted}; letter-spacing:0.06em; text-transform:uppercase; line-height:1; white-space:nowrap;">
                   Academia
                 </td>
               </tr>

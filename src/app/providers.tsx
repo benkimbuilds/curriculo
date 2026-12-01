@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { PwaRegister } from "@/components/pwa-register";
 import { ToastProvider } from "@/components/toast-provider";
 
 // Punto único para providers cliente globales. Los providers que dependen de
@@ -11,6 +12,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <>
       {children}
       <ToastProvider />
+      <PwaRegister />
     </>
   );
 }

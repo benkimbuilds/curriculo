@@ -5,6 +5,7 @@ import { AppSessionProvider } from "./session/app-session-provider";
 import { AppSidebar, type SidebarLink } from "./app-sidebar";
 import { Logo } from "./logo";
 import { ProgramNavigation } from "./program-navigation";
+import { sidebarLinkIcons } from "./sidebar-link-icons";
 import { listCurriculumWeeks } from "@/modules/curriculum";
 import { getCurrentSession } from "@/modules/auth/session";
 import { hasLearningEnrollment, listCompletedWeekNumbers } from "@/modules/enrollment/queries";
@@ -105,15 +106,17 @@ export async function AppShell({ children, userName }: { children: ReactNode; us
             <details>
               <summary aria-label="Abrir navegación">Menú</summary>
               <nav>
-                {links.map(({ href, label }) =>
-                  href === "/programa" ? (
+                {links.map(({ href, label, icon }) => {
+                  const Icon = sidebarLinkIcons[icon];
+                  return href === "/programa" ? (
                     <ProgramNavigation key={href} label={label} weeks={weeks} />
                   ) : (
                     <Link href={href} key={href}>
-                      {label}
+                      <Icon />
+                      <span>{label}</span>
                     </Link>
-                  ),
-                )}
+                  );
+                })}
               </nav>
             </details>
           </div>

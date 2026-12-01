@@ -158,6 +158,11 @@ body:not(:has([data-iquiti-home])) ::selection { background: #b2f3bd; color: #00
 .app-content > .panel { margin-bottom: 24px; }
 .lesson-row, .rubric-row, .cohort-table__row, .roster-table__row, .content-table__row, .week-card__footer, .gallery-card__footer, .project-facts dl div { border-color: var(--line); }
 .panel__header h2, .panel > h2, .project-mini h2, .project-brief-card h2, .week-card h2 { font-size: 32px; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
+.panel.dashboard-mentor-card > h2 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
 .panel > h3, .privacy-card h3 { font-size: 28px; font-weight: 650; letter-spacing: -.03em; }
 .profile-preview h2, .gallery-card__author strong, .lesson-body h2, .lesson-article > h2, .project-showcase__actions h2, .gallery-end strong { font-weight: 650; letter-spacing: -.03em; }
 .continue-card { box-shadow: 0 12px 36px rgb(0 0 0 / 4%); }
@@ -493,9 +498,28 @@ body:not(:has([data-iquiti-home], [data-iquiti-curriculo])) :is(input[type="chec
   .public-nav a { padding-inline: 10px; }
 }
 @media (max-width: 820px) {
-  .auth-aside { display: flex; order: -1; height: 13.5rem; min-height: 13.5rem; padding: 0; border: 0; }
-  .auth-aside::after, .auth-aside__copy { display: none; }
-  .auth-aside__node { top: 50%; }
+  .auth-page { height: auto; min-height: 100dvh; overflow: visible; }
+  .auth-aside { display: none; }
+  .auth-panel {
+    min-height: 100dvh;
+    justify-content: flex-start;
+    padding: 28px 22px 36px;
+    overflow: visible;
+  }
+  .auth-panel__content {
+    margin: 36px auto 28px;
+    max-width: 420px;
+  }
+  .auth-panel__content > h1 {
+    font-size: 34px;
+    line-height: 1.08;
+    margin-bottom: 10px;
+  }
+  .auth-panel__content > p {
+    margin-bottom: 24px;
+    font-size: 15px;
+  }
+  .auth-footer { margin-top: 24px; padding-top: 20px; }
   .public-header__inner { min-height: 56px; }
   .editorial-hero__inner { padding-top: 60px; }
   .method-list { grid-template-columns: minmax(0, 1fr); }
@@ -503,7 +527,41 @@ body:not(:has([data-iquiti-home], [data-iquiti-curriculo])) :is(input[type="chec
   .method-list li > span { margin-bottom: 0; }
   .program-facts div, .program-facts div:nth-child(odd) { padding: 24px; }
   .mobile-app-header { background: rgb(255 255 255 / 95%); backdrop-filter: blur(18px); }
-  .mobile-app-header details nav { border-radius: 16px; }
+  .mobile-app-header summary,
+  .mobile-app-header nav > a,
+  .mobile-app-header .program-navigation__toggle {
+    cursor: pointer;
+  }
+  .mobile-app-header details nav { border-radius: 16px; gap: 4px; min-width: 220px; }
+  .mobile-app-header nav > a {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 42px;
+    padding: 10px 12px;
+  }
+  .mobile-app-header nav > a > svg {
+    flex: 0 0 18px;
+    height: 18px;
+    width: 18px;
+  }
+  .mobile-app-header .program-navigation__toggle {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 42px;
+    padding: 10px 12px;
+    width: 100%;
+  }
+  .mobile-app-header .program-navigation__toggle > svg:first-child {
+    flex: 0 0 18px;
+    height: 18px;
+    width: 18px;
+  }
 }
 @media (max-width: 560px) {
   .content-table__row { grid-template-columns: 60px minmax(0, 1fr); }
@@ -523,7 +581,7 @@ body:not(:has([data-iquiti-home], [data-iquiti-curriculo])) :is(input[type="chec
   .page-intro h1, .dashboard-greeting h1 { font-size: 44px; }
   .week-hero h1,
   .project-header h1 { font-size: 28px; }
-  .auth-panel__content > h1 { font-size: 46px; }
+  .auth-panel__content > h1 { font-size: 32px; }
   .verification-page__intro h1 { font-size: 64px; }
   .verification-page__actions { border-color: var(--line); }
   .odin-week-library { padding: 18px; }
