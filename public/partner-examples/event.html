@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event example</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      body {
+        background: #fffdf7;
+        color: #0f3028;
+        margin: 0;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 22px;
+        font-weight: 650;
+        margin: 0 0 6px;
+      }
+      p {
+        color: #68746f;
+        font-size: 14px;
+        margin: 0 0 16px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      button {
+        background: #173f35;
+        border: 0;
+        border-radius: 10px;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+        padding: 10px 14px;
+      }
+      button.secondary {
+        background: #583877;
+      }
+      #status {
+        background: #f1ebfa;
+        border-radius: 12px;
+        font-size: 13px;
+        line-height: 1.5;
+        margin-bottom: 14px;
+        padding: 12px;
+        white-space: pre-wrap;
+      }
+      #feed {
+        border: 1px solid #ded8ca;
+        border-radius: 12px;
+        display: grid;
+        gap: 8px;
+        max-height: 280px;
+        overflow: auto;
+        padding: 12px;
+      }
+      .item {
+        background: white;
+        border-radius: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        padding: 8px 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Event example</h1>
+    <p>Escucha <code>iquiti.partner.grant</code> y emite eventos de prueba al parent.</p>
+    <div id="status">Esperando grant de Iquiti…</div>
+    <div class="row">
+      <button id="ready" type="button">Emitir ready</button>
+      <button class="secondary" id="ping" type="button">Emitir ping</button>
+      <button id="close" type="button">Emitir close</button>
+    </div>
+    <div id="feed"></div>
+    <script>
+      const status = document.getElementById("status");
+      const feed = document.getElementById("feed");
+      let parentOrigin = "*";
+
+      function push(label, payload) {
+        const item = document.createElement("div");
+        item.className = "item";
+        item.textContent = `${new Date().toLocaleTimeString()} · ${label} · ${JSON.stringify(payload)}`;
+        feed.prepend(item);
+      }
+
+      function emit(type, detail = {}) {
+        const payload = { type, source: "partner-examples/event", ...detail };
+        window.parent.postMessage(payload, parentOrigin);
+        push("out", payload);
+      }
+
+      window.addEventListener("message", (event) => {
+        if (!event.data || typeof event.data !== "object") return;
+        if (event.data.type !== "iquiti.partner.grant") return;
+        parentOrigin = event.origin || "*";
+        status.textContent = [
+          "Grant recibido",
+          `origin: ${event.origin}`,
+          `contextUrl: ${event.data.contextUrl || "(none)"}`,
+          `grantJwt: ${String(event.data.grantJwt || "").slice(0, 28)}…`,
+        ].join("\n");
+        push("in", event.data);
+        emit("iquiti.partner.ready", { ok: true });
+      });
+
+      document.getElementById("ready").addEventListener("click", () => {
+        emit("iquiti.partner.ready", { ok: true });
+      });
+      document.getElementById("ping").addEventListener("click", () => {
+        emit("iquiti.partner.event", { name: "ping", at: Date.now() });
+      });
+      document.getElementById("close").addEventListener("click", () => {
+        emit("iquiti.partner.close", { reason: "user" });
+      });
+    </script>
+  </body>
+</html>
