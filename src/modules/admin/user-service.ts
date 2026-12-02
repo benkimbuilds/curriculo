@@ -181,6 +181,7 @@ export async function createUserAsAdmin(
         createdUser.email,
         plainPassword,
         `${environment.BETTER_AUTH_URL}/iniciar-sesion`,
+        uniqueRoles,
       );
       await enqueueMail(
         {

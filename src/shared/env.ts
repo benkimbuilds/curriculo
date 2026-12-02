@@ -30,6 +30,13 @@ const environmentSchema = z
       z.email().optional(),
     ),
     SOCIAL_FEATURES_ENABLED: booleanString,
+    PARTNERS_ENABLED: booleanString,
+    PARTNER_GRANT_SECRET: z
+      .string()
+      .min(32)
+      .default("local-partner-grant-secret-change-before-deploy-32"),
+    PARTNER_FRAME_SRC_ORIGINS: z.string().default(""),
+    PARTNER_GRANT_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
@@ -46,6 +53,17 @@ const environmentSchema = z
         code: "custom",
         path: ["BETTER_AUTH_SECRET"],
         message: "Production requires a unique BETTER_AUTH_SECRET.",
+      });
+    }
+    if (
+      value.NODE_ENV === "production" &&
+      process.env.NEXT_PHASE !== "phase-production-build" &&
+      value.PARTNER_GRANT_SECRET === "local-partner-grant-secret-change-before-deploy-32"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["PARTNER_GRANT_SECRET"],
+        message: "Production requires a unique PARTNER_GRANT_SECRET.",
       });
     }
   });

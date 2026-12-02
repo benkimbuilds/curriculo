@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  adminCreatedAccountEmail,
   cohortInvitationEmail,
   passwordResetEmail,
+  resolvePrimaryWelcomeRole,
   verificationEmail,
   welcomeEmail,
 } from "./templates";
@@ -56,5 +58,36 @@ describe("mail templates", () => {
     expect(message.html).toContain("Continuar registro");
     expect(message.html).toContain("iquiti.mx");
     expect(message.text).toContain("https://example.test/registro");
+  });
+
+  it("picks the highest-priority role for welcome copy", () => {
+    expect(resolvePrimaryWelcomeRole(["student", "partner_developer"])).toBe("partner_developer");
+    expect(resolvePrimaryWelcomeRole(["partner_developer", "administrator"])).toBe("administrator");
+    expect(resolvePrimaryWelcomeRole([])).toBe("student");
+  });
+
+  it("personalizes admin-created welcome email by primary role", () => {
+    const partnerMail = adminCreatedAccountEmail(
+      "Sofía Partner",
+      "sofia@example.test",
+      "TempPass123!",
+      "https://example.test/iniciar-sesion",
+      ["partner_developer"],
+    );
+    expect(partnerMail.subject.toLowerCase()).toContain("partner");
+    expect(partnerMail.html).toContain("Bienvenido, partner");
+    expect(partnerMail.html).toContain("consola de integraciones");
+    expect(partnerMail.html).toContain("Ir a integraciones");
+    expect(partnerMail.html).not.toContain("estudiante");
+
+    const studentMail = adminCreatedAccountEmail(
+      "Luis Estudiante",
+      "luis@example.test",
+      "TempPass123!",
+      "https://example.test/iniciar-sesion",
+      ["student"],
+    );
+    expect(studentMail.html).toContain("estudiante");
+    expect(studentMail.subject).toContain("Iquiti Academia");
   });
 });

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent example</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      body {
+        background: #f7f3ea;
+        color: #0f3028;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        height: 100vh;
+        margin: 0;
+      }
+      header,
+      footer {
+        background: white;
+        border-color: #ded8ca;
+        border-style: solid;
+        padding: 14px 16px;
+      }
+      header {
+        border-bottom-width: 1px;
+      }
+      footer {
+        border-top-width: 1px;
+      }
+      header strong {
+        display: block;
+        font-size: 15px;
+      }
+      header span {
+        color: #68746f;
+        font-size: 12px;
+      }
+      #log {
+        display: grid;
+        gap: 10px;
+        overflow: auto;
+        padding: 16px;
+      }
+      .bubble {
+        background: white;
+        border: 1px solid #ded8ca;
+        border-radius: 14px;
+        font-size: 14px;
+        line-height: 1.45;
+        max-width: 85%;
+        padding: 10px 12px;
+        width: fit-content;
+      }
+      .bubble.me {
+        background: #173f35;
+        border-color: #173f35;
+        color: white;
+        justify-self: end;
+      }
+      form {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: 1fr auto;
+      }
+      input,
+      button {
+        font: inherit;
+      }
+      input {
+        background: #fffdf7;
+        border: 1px solid #ded8ca;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      button {
+        background: #583877;
+        border: 0;
+        border-radius: 10px;
+        color: white;
+        cursor: pointer;
+        font-weight: 700;
+        padding: 0 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Agent example</strong>
+      <span>Chat mínimo para probar plantilla de agente.</span>
+    </header>
+    <div id="log">
+      <div class="bubble">Hola, soy un agente de prueba. Escribe algo.</div>
+    </div>
+    <footer>
+      <form id="chat">
+        <input autocomplete="off" id="prompt" name="prompt" placeholder="Escribe un mensaje" required />
+        <button type="submit">Enviar</button>
+      </form>
+    </footer>
+    <script>
+      const log = document.getElementById("log");
+      const form = document.getElementById("chat");
+      const prompt = document.getElementById("prompt");
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = prompt.value.trim();
+        if (!text) return;
+
+        const mine = document.createElement("div");
+        mine.className = "bubble me";
+        mine.textContent = text;
+        log.appendChild(mine);
+
+        const reply = document.createElement("div");
+        reply.className = "bubble";
+        reply.textContent = `Eco: ${text}`;
+        log.appendChild(reply);
+
+        prompt.value = "";
+        log.scrollTop = log.scrollHeight;
+      });
+    </script>
+  </body>
+</html>

@@ -170,3 +170,23 @@ export function SidebarUsuariosIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Puzzle piece: partner integrations. */
+export function SidebarPartnersIcon(props: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.45"
+      viewBox="0 0 24 24"
+      width="24"
+      {...props}
+    >
+      <path d="M8.5 4h3.2a2.3 2.3 0 0 0 4.6 0H19a1.5 1.5 0 0 1 1.5 1.5V9a2.3 2.3 0 1 0 0 4.6V17A1.5 1.5 0 0 1 19 18.5h-3.2a2.3 2.3 0 0 0-4.6 0H8.5A1.5 1.5 0 0 1 7 17v-3.2a2.3 2.3 0 1 0 0-4.6V5.5A1.5 1.5 0 0 1 8.5 4Z" />
+    </svg>
+  );
+}

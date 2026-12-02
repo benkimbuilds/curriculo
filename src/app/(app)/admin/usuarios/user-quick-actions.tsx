@@ -13,6 +13,7 @@ const labels = {
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",
+  partner_developer: "Partner developer",
 };
 
 export function UserQuickActions({

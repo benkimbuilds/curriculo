@@ -15,6 +15,7 @@ const roleLabels = {
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",
+  partner_developer: "Partner developer",
 } as const;
 
 export function CreateUserModal() {

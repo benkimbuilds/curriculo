@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+function partnerFrameSrcDirective(): string {
+  const configured = (process.env.PARTNER_FRAME_SRC_ORIGINS ?? "")
+    .split(/[\s,]+/)
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const unique = [...new Set(configured)];
+  return ["frame-src", "'self'", ...unique].join(" ");
+}
+
 const nextConfig: NextConfig = {
   images: {
     // Next 16 only allows listed qualities; unsupported `q` values return 400 in production.
@@ -26,6 +35,7 @@ const nextConfig: NextConfig = {
               "worker-src 'self'",
               "manifest-src 'self'",
               "connect-src 'self' https:",
+              partnerFrameSrcDirective(),
             ].join("; "),
           },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Form example</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      body {
+        background: #fffdf7;
+        color: #0f3028;
+        margin: 0;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 22px;
+        font-weight: 650;
+        margin: 0 0 6px;
+      }
+      p {
+        color: #68746f;
+        font-size: 14px;
+        margin: 0 0 18px;
+      }
+      form {
+        display: grid;
+        gap: 12px;
+        max-width: 420px;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+      }
+      input,
+      textarea {
+        background: white;
+        border: 1px solid #ded8ca;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      button {
+        background: #173f35;
+        border: 0;
+        border-radius: 10px;
+        color: white;
+        cursor: pointer;
+        font-weight: 700;
+        padding: 12px 14px;
+      }
+      .ok {
+        background: #b2f3bd;
+        border-radius: 10px;
+        color: #0f3028;
+        display: none;
+        font-size: 13px;
+        font-weight: 650;
+        margin-top: 14px;
+        padding: 10px 12px;
+      }
+      .ok.is-visible {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Form example</h1>
+    <p>Formulario mínimo para probar el iframe del partner.</p>
+    <form id="demo-form">
+      <label>
+        Nombre
+        <input name="name" placeholder="Ada Lovelace" required />
+      </label>
+      <label>
+        Mensaje
+        <textarea name="message" placeholder="Hola desde el partner" rows="4" required></textarea>
+      </label>
+      <button type="submit">Enviar</button>
+    </form>
+    <div class="ok" id="ok">Enviado (solo demo, no sale del iframe).</div>
+    <script>
+      document.getElementById("demo-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        document.getElementById("ok").classList.add("is-visible");
+      });
+    </script>
+  </body>
+</html>

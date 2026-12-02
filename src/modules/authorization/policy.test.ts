@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canAccessCohort,
+  canLaunchPartners,
   canManageCohort,
   hasPermission,
   type AuthorizationContext,
@@ -51,5 +52,23 @@ describe("authorization policy", () => {
     };
     expect(hasPermission(editorInstructor, "submission:evaluate")).toBe(true);
     expect(hasPermission(editorInstructor, "curriculum:publish")).toBe(true);
+  });
+
+  it("scopes partner permissions and launcher visibility", () => {
+    const partnerDeveloper: AuthorizationContext = {
+      verified: true,
+      organizationRoles: ["partner_developer"],
+    };
+    const adminOnly: AuthorizationContext = {
+      verified: true,
+      organizationRoles: ["administrator"],
+    };
+    expect(hasPermission(partnerDeveloper, "partner:configure")).toBe(true);
+    expect(hasPermission(partnerDeveloper, "partner:review")).toBe(false);
+    expect(hasPermission(adminOnly, "partner:review")).toBe(true);
+    expect(canLaunchPartners(["partner_developer"])).toBe(false);
+    expect(canLaunchPartners(["administrator"])).toBe(false);
+    expect(canLaunchPartners(["student"])).toBe(true);
+    expect(canLaunchPartners(["instructor", "administrator"])).toBe(true);
   });
 });

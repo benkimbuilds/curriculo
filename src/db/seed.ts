@@ -249,6 +249,18 @@ async function main() {
         set: { enabled: true, updatedAt: new Date() },
       });
 
+    await transaction
+      .insert(featureFlags)
+      .values({
+        key: "partners_enabled",
+        enabled: false,
+        description: "Partner iframe launcher and partner developer console",
+      })
+      .onConflictDoUpdate({
+        target: featureFlags.key,
+        set: { description: "Partner iframe launcher and partner developer console", updatedAt: new Date() },
+      });
+
     if (environment.BOOTSTRAP_DEVELOPER_ADMIN_EMAIL) {
       const [administrator] = await transaction
         .select({ id: user.id, verified: user.emailVerified })
