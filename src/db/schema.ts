@@ -28,6 +28,20 @@ export const platformRoleEnum = pgEnum("platform_role", [
   "administrator",
   "curriculum_editor",
   "developer_administrator",
+  "partner_developer",
+]);
+export const partnerStatusEnum = pgEnum("partner_status", [
+  "draft",
+  "pending_review",
+  "approved",
+  "revoked",
+]);
+export const partnerEmbedModeEnum = pgEnum("partner_embed_mode", ["iframe", "agent_template"]);
+export const partnerMemberRoleEnum = pgEnum("partner_member_role", ["owner", "editor"]);
+export const partnerGrantStatusEnum = pgEnum("partner_grant_status", [
+  "active",
+  "revoked",
+  "expired",
 ]);
 export const enrollmentModeEnum = pgEnum("enrollment_mode", ["self_paced", "facilitated"]);
 export const enrollmentStatusEnum = pgEnum("enrollment_status", [
@@ -778,6 +792,92 @@ export const featureFlags = pgTable("feature_flags", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const partners = pgTable(
+  "partners",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 80 }).notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    description: text("description"),
+    iconUrl: text("icon_url"),
+    embedMode: partnerEmbedModeEnum("embed_mode").default("iframe").notNull(),
+    iframeUrl: text("iframe_url"),
+    agentTemplateKey: varchar("agent_template_key", { length: 80 }),
+    allowedOrigins: jsonb("allowed_origins").$type<string[]>().default([]).notNull(),
+    status: partnerStatusEnum("status").default("draft").notNull(),
+    sandboxEnabled: boolean("sandbox_enabled").default(true).notNull(),
+    createdByUserId: uuid("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    reviewedByUserId: uuid("reviewed_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("partner_org_slug_unique").on(table.organizationId, table.slug),
+    index("partner_status_idx").on(table.organizationId, table.status),
+  ],
+);
+
+export const partnerMembers = pgTable(
+  "partner_members",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partners.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: partnerMemberRoleEnum("role").default("owner").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("partner_member_unique").on(table.partnerId, table.userId),
+    index("partner_member_user_idx").on(table.userId),
+  ],
+);
+
+export const partnerConsentGrants = pgTable(
+  "partner_consent_grants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jti: uuid("jti").defaultRandom().notNull().unique(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partners.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scopes: jsonb("scopes").$type<string[]>().default([]).notNull(),
+    status: partnerGrantStatusEnum("status").default("active").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index("partner_grant_lookup_idx").on(table.jti, table.status),
+    index("partner_grant_user_idx").on(table.userId, table.partnerId),
+  ],
+);
+
+export const partnerConsentPreferences = pgTable(
+  "partner_consent_preferences",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partners.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scopes: jsonb("scopes").$type<string[]>().default([]).notNull(),
+    ...timestamps,
+  },
+  (table) => [unique("partner_consent_pref_unique").on(table.partnerId, table.userId)],
+);
+
 export const auditEvents = pgTable(
   "audit_events",
   {
@@ -852,6 +952,10 @@ export const schema = {
   moderationActions,
   interventionNotes,
   featureFlags,
+  partners,
+  partnerMembers,
+  partnerConsentGrants,
+  partnerConsentPreferences,
   auditEvents,
   mailOutbox,
 };
