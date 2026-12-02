@@ -9,6 +9,7 @@ export const ROLE_LABELS = {
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",
+  partner_developer: "Partner developer",
 } as const;
 
 export type AccountStatusKey = "verified" | "pending" | "inactive";

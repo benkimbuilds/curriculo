@@ -19,7 +19,14 @@ import { db } from "@/db";
 import { roleAssignments, session as authSession, user } from "@/db/schema";
 import { ApplicationError } from "@/shared/errors";
 
-const roleSchema = z.enum(["student", "instructor", "administrator", "curriculum_editor", "developer_administrator"]);
+const roleSchema = z.enum([
+  "student",
+  "instructor",
+  "administrator",
+  "curriculum_editor",
+  "developer_administrator",
+  "partner_developer",
+]);
 export type UserRoleActionState = { status: "idle" | "success" | "error"; message: string };
 export type QuickUserActionState = UserRoleActionState;
 export type ResetPasswordActionState = {

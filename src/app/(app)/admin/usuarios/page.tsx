@@ -28,6 +28,7 @@ const roleLabels: Record<PlatformRole, string> = {
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",
+  partner_developer: "Partner developer",
 };
 
 const PAGE_SIZE = 10;

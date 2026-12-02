@@ -16,6 +16,7 @@ import {
   type Cohort,
 } from "@/db/schema";
 import { recordAuditEvent } from "@/modules/audit/service";
+import type { PlatformRole } from "@/modules/authorization/policy";
 import { loadAuthorizationContext, requirePermission } from "@/modules/authorization/service";
 import { enqueueMail } from "@/modules/mail/outbox";
 import { cohortInvitationEmail } from "@/modules/mail/templates";
@@ -353,7 +354,7 @@ export async function removeCohortStaff(cohortId: string, staffUserId: string, a
 export async function grantOrganizationRole(
   organizationId: string,
   targetUserId: string,
-  role: "student" | "instructor" | "administrator" | "curriculum_editor" | "developer_administrator",
+  role: PlatformRole,
   actorUserId: string,
   database: Database = db,
 ): Promise<void> {
@@ -373,7 +374,7 @@ export async function grantOrganizationRole(
 export async function revokeOrganizationRole(
   organizationId: string,
   targetUserId: string,
-  role: "student" | "instructor" | "administrator" | "curriculum_editor" | "developer_administrator",
+  role: PlatformRole,
   actorUserId: string,
   database: Database = db,
 ): Promise<void> {

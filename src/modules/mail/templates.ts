@@ -285,32 +285,136 @@ export function cohortInvitationEmail(cohortName: string, signupUrl: string): Ma
   };
 }
 
+/** Mayor → menor. Si el alta trae varios roles, el correo usa el de más jerarquía. */
+export const WELCOME_ROLE_HIERARCHY = [
+  "developer_administrator",
+  "administrator",
+  "instructor",
+  "curriculum_editor",
+  "partner_developer",
+  "student",
+] as const;
+
+export type WelcomeRole = (typeof WELCOME_ROLE_HIERARCHY)[number];
+
+type WelcomeRoleCopy = {
+  eyebrow: string;
+  title: string;
+  greeting: (safeFirstName: string) => string;
+  nextStep: string;
+  subject: string;
+  footerLabel: string;
+  ctaLabel: string;
+};
+
+const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
+  developer_administrator: {
+    eyebrow: "Iquiti · Acceso técnico",
+    title: "Bienvenido, administración técnica",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">administración técnica</strong> en Iquiti.`,
+    nextStep: "Inicia sesión para diagnosticar la plataforma y gestionar accesos privilegiados.",
+    subject: "Tu acceso técnico a Iquiti está listo",
+    footerLabel: "Administración técnica",
+    ctaLabel: "Abrir consola",
+  },
+  administrator: {
+    eyebrow: "Iquiti · Administración",
+    title: "Bienvenido, administrador",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">administrador</strong> en Iquiti Academia.`,
+    nextStep: "Inicia sesión para gestionar usuarios, partners y la operación de la organización.",
+    subject: "Tu cuenta de administrador en Iquiti está lista",
+    footerLabel: "Administración",
+    ctaLabel: "Ir a administración",
+  },
+  instructor: {
+    eyebrow: "Iquiti · Mentoría",
+    title: "Bienvenido, mentor",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">mentor</strong> en Iquiti Academia.`,
+    nextStep: "Inicia sesión para acompañar cohortes, revisar entregas y dar seguimiento a estudiantes.",
+    subject: "Tu cuenta de mentor en Iquiti está lista",
+    footerLabel: "Mentoría",
+    ctaLabel: "Ir a mentoría",
+  },
+  curriculum_editor: {
+    eyebrow: "Iquiti · Currículo",
+    title: "Bienvenido, editor curricular",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">edición curricular</strong> en Iquiti Academia.`,
+    nextStep: "Inicia sesión para auditar, editar y publicar el contenido del programa.",
+    subject: "Tu cuenta de edición curricular en Iquiti está lista",
+    footerLabel: "Currículo",
+    ctaLabel: "Abrir currículo",
+  },
+  partner_developer: {
+    eyebrow: "Iquiti · Partners",
+    title: "Bienvenido, partner",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">partner</strong> en Iquiti.`,
+    nextStep:
+      "Inicia sesión en tu consola de integraciones para configurar iframes o plantillas de agente y enviarlas a revisión.",
+    subject: "Tu cuenta de partner en Iquiti está lista",
+    footerLabel: "Partners",
+    ctaLabel: "Ir a integraciones",
+  },
+  student: {
+    eyebrow: "Iquiti Academia",
+    title: "Bienvenido a Iquiti",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">estudiante</strong> en Iquiti Academia.`,
+    nextStep: "Inicia sesión con estos datos y cambia tu contraseña cuando quieras.",
+    subject: "Tu cuenta en Iquiti Academia está lista",
+    footerLabel: "Bienvenida",
+    ctaLabel: "Iniciar sesión",
+  },
+};
+
+export function resolvePrimaryWelcomeRole(
+  roles: readonly string[] | null | undefined,
+): WelcomeRole {
+  if (!roles || roles.length === 0) return "student";
+  for (const role of WELCOME_ROLE_HIERARCHY) {
+    if (roles.includes(role)) return role;
+  }
+  return "student";
+}
+
+function stripHtml(value: string): string {
+  return value.replace(/<[^>]+>/g, "");
+}
+
 export function adminCreatedAccountEmail(
   name: string,
   email: string,
   temporaryPassword: string,
   loginUrl: string,
+  roles: readonly string[] = ["student"],
 ): MailTemplate {
   const firstName = name.trim().split(/\s+/)[0] || name.trim() || "hola";
   const safeName = escapeHtml(firstName);
   const safeEmail = escapeHtml(email);
   const safePassword = escapeHtml(temporaryPassword);
+  const copy = welcomeRoleCopy[resolvePrimaryWelcomeRole(roles)];
 
   const innerHtml = [
-    bodyParagraph(`Hola ${safeName}, se creó tu cuenta en Iquiti Academia.`),
+    bodyParagraph(copy.greeting(safeName)),
     bodyParagraph(
       `Correo: <strong style="color:#000000; font-weight:600;">${safeEmail}</strong><br />Contraseña temporal: <code style="font-family:monospace; background:#F6F6F6; padding:2px 6px; border-radius:4px; color:#000000;">${safePassword}</code>`,
     ),
-    bodyParagraph("Inicia sesión con estos datos y cambia tu contraseña cuando quieras.", true),
+    bodyParagraph(copy.nextStep, true),
   ].join("");
 
   return {
-    subject: "Tu cuenta en Iquiti Academia está lista",
+    subject: copy.subject,
     text: [
-      `Hola ${firstName}, se creó tu cuenta en Iquiti Academia.`,
+      stripHtml(copy.greeting(firstName)),
       "",
       `Correo: ${email}`,
       `Contraseña temporal: ${temporaryPassword}`,
+      "",
+      copy.nextStep,
       "",
       "Inicia sesión aquí:",
       loginUrl,
@@ -318,11 +422,11 @@ export function adminCreatedAccountEmail(
       "iquiti.mx",
     ].join("\n"),
     html: renderTransactionalEmailLayout({
-      eyebrow: "Iquiti Academia",
-      title: "Tu cuenta está lista",
+      eyebrow: copy.eyebrow,
+      title: copy.title,
       innerHtml,
-      ctaHtml: primaryCta(loginUrl, "Iniciar sesión"),
-      footerRightLabel: "Bienvenida",
+      ctaHtml: primaryCta(loginUrl, copy.ctaLabel),
+      footerRightLabel: copy.footerLabel,
     }),
   };
 }

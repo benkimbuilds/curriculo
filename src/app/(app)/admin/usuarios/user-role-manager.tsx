@@ -17,6 +17,10 @@ const roleMeta = {
     label: "Administración técnica",
     detail: "Control total de la plataforma y cuentas privilegiadas",
   },
+  partner_developer: {
+    label: "Partner developer",
+    detail: "Configura integraciones iframe o plantillas de agente",
+  },
 } as const;
 
 type RoleKey = keyof typeof roleMeta;

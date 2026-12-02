@@ -16,6 +16,8 @@ export const permissions = [
   "moderation:manage",
   "role:manage",
   "system:diagnose",
+  "partner:configure",
+  "partner:review",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -24,7 +26,8 @@ export type PlatformRole =
   | "instructor"
   | "administrator"
   | "curriculum_editor"
-  | "developer_administrator";
+  | "developer_administrator"
+  | "partner_developer";
 
 const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
   student: new Set([
@@ -56,6 +59,8 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "mentoring:manage",
     "moderation:manage",
     "role:manage",
+    "partner:configure",
+    "partner:review",
   ]),
   curriculum_editor: new Set([
     "curriculum:read",
@@ -64,6 +69,7 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "curriculum:publish",
   ]),
   developer_administrator: new Set(permissions),
+  partner_developer: new Set(["partner:configure"]),
 };
 
 export type AuthorizationContext = {
@@ -79,6 +85,10 @@ export function hasPermission(
 ): boolean {
   if (!context.verified) return false;
   return context.organizationRoles.some((role) => rolePermissions[role].has(permission));
+}
+
+export function canLaunchPartners(roles: readonly PlatformRole[]): boolean {
+  return roles.includes("student") || roles.includes("instructor");
 }
 
 export function canAccessCohort(
