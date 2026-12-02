@@ -6,6 +6,7 @@ import {
   SidebarInicioIcon,
   SidebarMentoriaIcon,
   SidebarMisProyectosIcon,
+  SidebarPartnersIcon,
   SidebarPerfilIcon,
   SidebarProgramaIcon,
   SidebarResumenIcon,
@@ -19,6 +20,7 @@ export type SidebarLinkIcon =
   | "grid"
   | "home"
   | "message"
+  | "partner"
   | "people"
   | "shield"
   | "summary"
@@ -32,6 +34,7 @@ export const sidebarLinkIcons: Record<SidebarLinkIcon, ComponentType<{ className
   grid: SidebarComunidadIcon,
   home: SidebarInicioIcon,
   message: SidebarMentoriaIcon,
+  partner: SidebarPartnersIcon,
   people: People,
   shield: Shield,
   summary: SidebarResumenIcon,
