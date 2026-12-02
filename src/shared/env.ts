@@ -58,12 +58,14 @@ const environmentSchema = z
     if (
       value.NODE_ENV === "production" &&
       process.env.NEXT_PHASE !== "phase-production-build" &&
+      value.PARTNERS_ENABLED &&
       value.PARTNER_GRANT_SECRET === "local-partner-grant-secret-change-before-deploy-32"
     ) {
       context.addIssue({
         code: "custom",
         path: ["PARTNER_GRANT_SECRET"],
-        message: "Production requires a unique PARTNER_GRANT_SECRET.",
+        message:
+          "Production requires a unique PARTNER_GRANT_SECRET when PARTNERS_ENABLED=true.",
       });
     }
   });
