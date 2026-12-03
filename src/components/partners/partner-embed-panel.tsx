@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 
 import type { PartnerEmbedMode } from "@/modules/partners/types";
 
@@ -54,17 +55,31 @@ export function PartnerEmbedPanel({
 
   return (
     <div className="partner-embed" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="partner-embed__chrome">
-        <div>
-          <p className="eyebrow">{embedMode === "agent_template" ? "Agente partner" : "Integración partner"}</p>
-          <h2>{title}</h2>
-        </div>
-        <div className="partner-embed__chrome-actions">
-          {sandboxPreview ? <span className="partner-embed__badge">Sandbox</span> : null}
-          <button className="button button--ghost" onClick={onClose} type="button">
-            Cerrar
-          </button>
-        </div>
+      <div className="partner-embed__chrome partner-embed__chrome--quiet">
+        <a
+          className="partner-embed__quiet-link"
+          href={embedUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          Ir a sitio web
+        </a>
+        <button
+          className="partner-embed__quiet-link"
+          onClick={() => toast.message("Gracias. Revisaremos este contenido.")}
+          type="button"
+        >
+          Reportar
+        </button>
+        {sandboxPreview ? <span className="partner-embed__badge">Sandbox</span> : null}
+        <button
+          aria-label="Cerrar"
+          className="partner-embed__quiet-close"
+          onClick={onClose}
+          type="button"
+        >
+          Cerrar
+        </button>
       </div>
       {embedMode === "agent_template" ? (
         <div className="partner-agent-shell">

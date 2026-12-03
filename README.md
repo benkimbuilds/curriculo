@@ -31,6 +31,8 @@ final month.
 - A deterministic Week 1 deployment evaluator with SSRF protection and
   fail-to-human-review behavior. Student code is never executed by the web or
   worker process.
+- An authorized Partners modality for iframes and agent-template embeds, with
+  consent-scoped context grants (see [`docs/partners.md`](docs/partners.md)).
 - Managed PostgreSQL, transactional email, database migrations, health checks,
   continuous integration, and automatic Railway deployments from `main`.
 
@@ -300,6 +302,8 @@ flows, a production burst smoke test, and a Docker build/migration smoke test.
 - Production verification and password-recovery mail must use a verified sender.
 - Review `SECURITY.md` before changing authentication, authorization, evaluator
   networking, moderation, or secret handling.
+- Partner embeds, grants, and CSP allowlisting are documented in
+  [`docs/partners.md`](docs/partners.md).
 
 ## Licensing
 
