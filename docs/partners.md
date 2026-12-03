@@ -53,6 +53,14 @@ sequenceDiagram
 
 JWT v1: HS256 con `PARTNER_GRANT_SECRET` (`iss=iquiti`, `aud=partnerId`, `sub=userId`, `scopes`, `jti`, `exp`).
 
+Scopes v2 (elegibles): `personal`, `curriculum_status`.
+
+Contexto simplificado para partners:
+- `profile`: `locale` + inscripción siempre; `displayName`/`email` solo con `personal`
+- `curriculum`: semana actual + módulo/clase solo con `curriculum_status` (sin bloque `learning` duplicado)
+
+Grants legacy (`profile.*` / `learning.*`) se mapean al grupo correspondiente.
+
 ## Seguridad operativa
 
 - CSP `frame-src` desde `PARTNER_FRAME_SRC_ORIGINS` + validación de `iframeUrl` contra `allowedOrigins` del partner.

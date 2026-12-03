@@ -57,6 +57,11 @@ export function FieldLabel({
         aria-label={help}
         className="partner-form__help"
         onBlur={() => setOpen(false)}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          placeTip();
+        }}
         onFocus={placeTip}
         onMouseEnter={placeTip}
         onMouseLeave={() => setOpen(false)}
@@ -390,11 +395,28 @@ export function PartnerForm({ partner }: { partner?: PartnerRecord }) {
         </div>
       </div>
 
-      <div className="partner-form__actions">
-        <button className="button button--primary" disabled={pending} type="submit">
-          {partner ? "Guardar cambios" : "Crear integración"}
-          <ArrowRight />
+      <div className="partner-form__actions partner-form__actions--split">
+        <button
+          className="button button--ghost"
+          disabled={pending}
+          name="intent"
+          type="submit"
+          value="save"
+        >
+          Guardar
         </button>
+        {(!partner || partner.status === "draft" || partner.status === "revoked") ? (
+          <button
+            className="button button--primary"
+            disabled={pending}
+            name="intent"
+            type="submit"
+            value="submit"
+          >
+            Mandar a revisión
+            <ArrowRight />
+          </button>
+        ) : null}
       </div>
     </form>
   );

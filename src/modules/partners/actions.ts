@@ -65,6 +65,7 @@ export async function createPartnerAction(
       agentTemplateKey: formData.get("agentTemplateKey") || undefined,
       allowedOrigins: formData.get("allowedOrigins"),
     });
+    const intent = String(formData.get("intent") ?? "save");
     const partner = await createPartnerForDeveloper({
       organizationId,
       actorUserId: session.user.id,
@@ -77,9 +78,25 @@ export async function createPartnerAction(
       agentTemplateKey: parsed.agentTemplateKey,
       allowedOrigins: parseOrigins(parsed.allowedOrigins),
     });
+    if (intent === "submit") {
+      await submitPartnerForReview({
+        partnerId: partner.id,
+        actorUserId: session.user.id,
+        authorization,
+        organizationId,
+      });
+      revalidatePath("/partner");
+      revalidatePath(`/partner/${partner.id}`);
+      revalidatePath("/admin/partners");
+      return {
+        status: "success",
+        message: "Integración guardada y enviada a revisión.",
+        partnerId: partner.id,
+      };
+    }
     revalidatePath("/partner");
     revalidatePath("/admin/partners");
-    return { status: "success", message: "Partner creado en borrador.", partnerId: partner.id };
+    return { status: "success", message: "Integración guardada en borrador.", partnerId: partner.id };
   } catch (error) {
     if (error instanceof ApplicationError) {
       return { status: "error", message: error.message };
@@ -96,7 +113,7 @@ export async function updatePartnerAction(
   formData: FormData,
 ): Promise<PartnerActionState> {
   try {
-    const { session, authorization } = await requirePartnerSession("partner:configure");
+    const { session, organizationId, authorization } = await requirePartnerSession("partner:configure");
     const partnerId = String(formData.get("partnerId") ?? "");
     if (!partnerId) return { status: "error", message: "Partner inválido." };
     const parsed = partnerFormSchema.parse({
@@ -108,6 +125,7 @@ export async function updatePartnerAction(
       agentTemplateKey: formData.get("agentTemplateKey") || undefined,
       allowedOrigins: formData.get("allowedOrigins"),
     });
+    const intent = String(formData.get("intent") ?? "save");
     await updatePartnerForDeveloper({
       partnerId,
       actorUserId: session.user.id,
@@ -120,6 +138,18 @@ export async function updatePartnerAction(
       agentTemplateKey: parsed.agentTemplateKey,
       allowedOrigins: parseOrigins(parsed.allowedOrigins),
     });
+    if (intent === "submit") {
+      await submitPartnerForReview({
+        partnerId,
+        actorUserId: session.user.id,
+        authorization,
+        organizationId,
+      });
+      revalidatePath("/partner");
+      revalidatePath(`/partner/${partnerId}`);
+      revalidatePath("/admin/partners");
+      return { status: "success", message: "Cambios guardados y enviados a revisión." };
+    }
     revalidatePath("/partner");
     revalidatePath(`/partner/${partnerId}`);
     revalidatePath("/admin/partners");
