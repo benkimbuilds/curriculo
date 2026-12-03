@@ -86,6 +86,20 @@ const EMBED_MODE_OPTIONS: { value: PartnerEmbedMode; label: string }[] = [
   { value: "agent_template", label: "Plantilla de agente (UI Iquiti)" },
 ];
 
+export type IframeSourceMode = "url" | "tag";
+
+export function extractIframeSrc(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) return trimmed;
+
+  const quoted = trimmed.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);
+  if (quoted?.[2]) return quoted[2].trim();
+
+  const unquoted = trimmed.match(/\bsrc\s*=\s*([^\s>]+)/i);
+  return unquoted?.[1]?.replace(/^["']|["']$/g, "").trim() || null;
+}
+
 export function PartnerEmbedModeSelect({
   className = "",
   ...props
@@ -101,6 +115,118 @@ export function PartnerEmbedModeSelect({
       </select>
       <ChevronDown aria-hidden="true" className="partner-form__select-chevron" size={16} />
     </span>
+  );
+}
+
+export function PartnerIframeSourceField({
+  value,
+  onChange,
+  defaultValue,
+  name = "iframeUrl",
+  required = true,
+}: {
+  value?: string;
+  onChange?: (url: string) => void;
+  defaultValue?: string;
+  name?: string;
+  required?: boolean;
+}) {
+  const isControlled = value !== undefined;
+  const [mode, setMode] = useState<IframeSourceMode>("url");
+  const [urlDraft, setUrlDraft] = useState(defaultValue ?? value ?? "");
+  const [tagDraft, setTagDraft] = useState("");
+
+  const resolvedUrl = isControlled ? value : urlDraft;
+  const parsedFromTag = mode === "tag" ? extractIframeSrc(tagDraft) : null;
+  const showTagHint = mode === "tag" && tagDraft.trim().length > 0 && !parsedFromTag;
+
+  useEffect(() => {
+    if (!isControlled) return;
+    if (mode === "url") setUrlDraft(value);
+  }, [isControlled, mode, value]);
+
+  function commitUrl(next: string) {
+    if (!isControlled) setUrlDraft(next);
+    onChange?.(next);
+  }
+
+  function handleUrlChange(next: string) {
+    commitUrl(next);
+  }
+
+  function handleTagChange(next: string) {
+    setTagDraft(next);
+    commitUrl(extractIframeSrc(next) ?? "");
+  }
+
+  function switchMode(next: IframeSourceMode) {
+    setMode(next);
+    if (next === "tag" && !tagDraft.trim() && resolvedUrl) {
+      setTagDraft(
+        `<iframe src="${resolvedUrl}" title="Partner embed" style="width:100%;height:640px;border:0;"></iframe>`,
+      );
+    }
+  }
+
+  return (
+    <div className="partner-form__iframe-source partner-form__field">
+      <span className="partner-form__field-label">
+        <span className="partner-form__iframe-source-head">
+          <FieldLabel help="Pega la URL HTTPS pública o un tag <iframe> completo. Extraemos el src automáticamente.">
+            URL del iframe / runtime
+          </FieldLabel>
+          <div className="partner-form__segmented" role="group" aria-label="Formato de entrada">
+            <button
+              className={mode === "url" ? "is-active" : undefined}
+              onClick={() => switchMode("url")}
+              type="button"
+            >
+              URL
+            </button>
+            <button
+              className={mode === "tag" ? "is-active" : undefined}
+              onClick={() => switchMode("tag")}
+              type="button"
+            >
+              Tag
+            </button>
+          </div>
+        </span>
+      </span>
+
+      <input name={name} type="hidden" value={resolvedUrl} />
+
+      {mode === "url" ? (
+        <input
+          onChange={(event) => handleUrlChange(event.target.value)}
+          placeholder="https://tu-dominio.com/embed"
+          required={required}
+          type="url"
+          value={resolvedUrl}
+        />
+      ) : (
+        <>
+          <textarea
+            aria-invalid={showTagHint || undefined}
+            onChange={(event) => handleTagChange(event.target.value)}
+            placeholder='<iframe src="https://tu-dominio.com/embed" title="Partner"></iframe>'
+            required={required && !parsedFromTag}
+            rows={4}
+            value={tagDraft}
+          />
+          {showTagHint ? (
+            <p className="partner-form__origin-hint">
+              No encontramos un atributo src válido en el tag.
+            </p>
+          ) : null}
+          {parsedFromTag ? (
+            <p className="partner-form__iframe-source-resolved">
+              src detectado: <code>{parsedFromTag}</code>
+            </p>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -249,12 +375,7 @@ export function PartnerForm({ partner }: { partner?: PartnerRecord }) {
               name="embedMode"
             />
           </label>
-          <label>
-            <FieldLabel help="URL HTTPS pública de la página que se cargará en el iframe. No se permite localhost.">
-              URL del iframe / runtime
-            </FieldLabel>
-            <input defaultValue={partner?.iframeUrl ?? ""} name="iframeUrl" required type="url" />
-          </label>
+          <PartnerIframeSourceField defaultValue={partner?.iframeUrl ?? ""} />
           <label>
             <FieldLabel help="Identificador opcional de tu plantilla de agente en tu infraestructura.">
               Clave de plantilla de agente (opcional)

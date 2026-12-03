@@ -8,7 +8,12 @@ import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { createPartnerAction, type PartnerActionState } from "@/modules/partners/actions";
 import { assertHttpsEmbedUrl } from "@/modules/partners/origins";
 import type { PartnerEmbedMode } from "@/modules/partners/types";
-import { FieldLabel, OriginsField, PartnerEmbedModeSelect } from "./partner-form";
+import {
+  FieldLabel,
+  OriginsField,
+  PartnerEmbedModeSelect,
+  PartnerIframeSourceField,
+} from "./partner-form";
 
 const initialState: PartnerActionState = { status: "idle", message: "" };
 const DRAFT_KEY = "iquiti:partner-onboarding-draft:v1";
@@ -297,18 +302,10 @@ export function PartnerOnboardingWizard() {
                       value={embedMode}
                     />
                   </label>
-                  <label>
-                    <FieldLabel help="URL HTTPS pública de la página que se cargará en el iframe. No se permite localhost.">
-                      URL del iframe / runtime
-                    </FieldLabel>
-                    <input
-                      name="iframeUrl"
-                      onChange={(event) => setIframeUrl(event.target.value)}
-                      required
-                      type="url"
-                      value={iframeUrl}
-                    />
-                  </label>
+                  <PartnerIframeSourceField
+                    onChange={setIframeUrl}
+                    value={iframeUrl}
+                  />
                   <label>
                     <FieldLabel help="Identificador opcional de tu plantilla de agente en tu infraestructura.">
                       Clave de plantilla de agente (opcional)
@@ -384,34 +381,46 @@ export function PartnerOnboardingWizard() {
                     <strong>Área del estudiante</strong>
                     <p>Así verán el acceso en la esquina inferior derecha.</p>
                   </div>
-                  <div className="partner-launcher partner-launcher--preview">
-                    {studentOpen && previewReady ? (
-                      <div className="partner-embed partner-embed--preview">
-                        <div className="partner-embed__chrome">
-                          <div>
-                            <p className="eyebrow">
-                              {embedMode === "agent_template"
-                                ? "Agente partner"
-                                : "Integración partner"}
-                            </p>
-                            <h2>{name || "Tu integración"}</h2>
-                          </div>
-                          <button
-                            className="button button--ghost"
-                            onClick={() => setStudentOpen(false)}
-                            type="button"
-                          >
-                            Cerrar
-                          </button>
-                        </div>
-                        <iframe
-                          className="partner-embed__frame"
-                          sandbox={SANDBOX}
-                          src={iframeUrl.trim()}
-                          title={name || "Vista estudiante"}
-                        />
+                  {studentOpen && previewReady ? (
+                    <div
+                      aria-label={name || "Vista estudiante"}
+                      className="partner-embed partner-embed--preview"
+                      role="dialog"
+                    >
+                      <div className="partner-embed__chrome partner-embed__chrome--quiet">
+                        <a
+                          className="partner-embed__quiet-link"
+                          href={iframeUrl.trim()}
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          Ir a sitio web
+                        </a>
+                        <button
+                          className="partner-embed__quiet-link"
+                          onClick={() => toast.message("Gracias. Revisaremos este contenido.")}
+                          type="button"
+                        >
+                          Reportar
+                        </button>
+                        <button
+                          aria-label="Cerrar"
+                          className="partner-embed__quiet-close"
+                          onClick={() => setStudentOpen(false)}
+                          type="button"
+                        >
+                          Cerrar
+                        </button>
                       </div>
-                    ) : null}
+                      <iframe
+                        className="partner-embed__frame"
+                        sandbox={SANDBOX}
+                        src={iframeUrl.trim()}
+                        title={name || "Vista estudiante"}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="partner-launcher partner-launcher--preview">
                     <button
                       aria-label="Abrir integración"
                       className="partner-launcher__fab"
