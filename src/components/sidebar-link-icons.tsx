@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { Compass, People, Shield } from "./icons";
 import {
   SidebarComunidadIcon,
+  SidebarDocsIcon,
   SidebarInicioIcon,
   SidebarMentoriaIcon,
   SidebarMisProyectosIcon,
@@ -16,6 +17,7 @@ import {
 export type SidebarLinkIcon =
   | "book"
   | "compass"
+  | "docs"
   | "folder"
   | "grid"
   | "home"
@@ -30,6 +32,7 @@ export type SidebarLinkIcon =
 export const sidebarLinkIcons: Record<SidebarLinkIcon, ComponentType<{ className?: string }>> = {
   book: SidebarProgramaIcon,
   compass: Compass,
+  docs: SidebarDocsIcon,
   folder: SidebarMisProyectosIcon,
   grid: SidebarComunidadIcon,
   home: SidebarInicioIcon,

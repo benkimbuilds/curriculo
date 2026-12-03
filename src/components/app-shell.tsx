@@ -53,6 +53,7 @@ const adminLinks: SidebarLink[] = [
 const editorLinks: SidebarLink[] = [{ href: "/admin/curriculo", label: "Currículo", icon: "compass" }];
 const partnerLinks: SidebarLink[] = [
   { href: "/partner", label: "Integraciones", icon: "partner" },
+  { href: "/partner/docs", label: "Documentación", icon: "docs" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];
 const learningLinks: SidebarLink[] = [
@@ -69,6 +70,7 @@ const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = 
   "/admin/usuarios": "role:manage",
   "/admin/partners": "partner:review",
   "/partner": "partner:configure",
+  "/partner/docs": "partner:configure",
   "/staff": "roster:read",
   "/staff/mentoria": "mentoring:manage",
   "/staff/moderacion": "moderation:manage",
@@ -113,7 +115,10 @@ export async function AppShell({ children, userName }: { children: ReactNode; us
     role !== "partner" &&
     role !== "admin" &&
     Boolean(authorization && hasPermission(authorization, "partner:configure"))
-      ? [{ href: "/partner", label: "Integraciones", icon: "partner" as const }]
+      ? [
+          { href: "/partner", label: "Integraciones", icon: "partner" as const },
+          { href: "/partner/docs", label: "Documentación", icon: "docs" as const },
+        ]
       : [];
   const candidateLinks =
     role === "partner"

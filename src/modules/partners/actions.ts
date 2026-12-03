@@ -21,8 +21,6 @@ export type PartnerActionState = {
   partnerId?: string;
 };
 
-const initial: PartnerActionState = { status: "idle", message: "" };
-
 const partnerFormSchema = z.object({
   name: z.string().trim().min(2).max(160),
   description: z.string().trim().max(2000).optional(),
@@ -240,5 +238,3 @@ export async function revokePartnerAction(
     return { status: "error", message: "No pudimos revocar el partner." };
   }
 }
-
-export { initial as partnerActionInitialState };

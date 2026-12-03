@@ -35,7 +35,7 @@ sequenceDiagram
   IquitiAPI-->>PartnerIframe: DTO filtrado o vacio
 ```
 
-### Flujo en corto
+### Flujo
 
 1. El learner abre el launcher y elige un partner.
 2. Ve el modal de consentimiento (scopes) o continúa sin datos.
@@ -79,7 +79,7 @@ Grants legacy (`profile.*` / `learning.*`) se mapean al grupo correspondiente.
 
 ## Rutas de producto
 
-- Consola partner: `/partner`, `/partner/nuevo`, `/partner/[id]`
+- Consola partner: `/partner`, `/partner/nuevo`, `/partner/[id]`, `/partner/docs`
 - Revisión admin: `/admin/partners`
 - Fixtures HTTPS de prueba: `/partner-examples/form.html`, `/partner-examples/agent.html`, `/partner-examples/event.html`
 

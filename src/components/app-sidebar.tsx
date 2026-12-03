@@ -21,6 +21,11 @@ function isLinkActive(href: string, pathname: string): boolean {
   if (exactMatchRoutes.has(href)) {
     return pathname === href;
   }
+  // Integraciones covers list/create/detail, but not documentation.
+  if (href === "/partner") {
+    if (pathname === "/partner/docs" || pathname.startsWith("/partner/docs/")) return false;
+    return pathname === "/partner" || pathname.startsWith("/partner/");
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
