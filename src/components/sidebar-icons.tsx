@@ -190,3 +190,24 @@ export function SidebarPartnersIcon(props: IconProps) {
     </svg>
   );
 }
+
+/** Open book: documentation. */
+export function SidebarDocsIcon(props: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="24"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.45"
+      viewBox="0 0 24 24"
+      width="24"
+      {...props}
+    >
+      <path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H11v16.5H6.5A2.5 2.5 0 0 0 4 22V5.2Zm16 0A2.2 2.2 0 0 0 17.8 3H13v16.5h4.5A2.5 2.5 0 0 1 20 22V5.2Z" />
+      <path d="M8 7.5h1.8M8 10.5h1.8" />
+    </svg>
+  );
+}

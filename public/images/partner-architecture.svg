@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 760" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitectura partners Iquiti</title>
+  <desc id="desc">Diagrama de secuencia: Learner, Launcher, IquitiAPI, GrantDB y PartnerIframe resaltado.</desc>
+  <rect width="1100" height="760" fill="#f8f6ef"/>
+
+  <!-- PartnerIframe column highlight -->
+  <rect x="860" y="16" width="220" height="728" rx="18" fill="#d7ebf8" stroke="#78aeda" stroke-width="1.5"/>
+
+  <!-- Actor headers -->
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#173f35" text-anchor="middle">
+    <rect x="40" y="28" width="140" height="40" rx="10" fill="#fff" stroke="#ded8ca"/>
+    <text x="110" y="53">Learner</text>
+    <rect x="250" y="28" width="140" height="40" rx="10" fill="#fff" stroke="#ded8ca"/>
+    <text x="320" y="53">Launcher</text>
+    <rect x="460" y="28" width="140" height="40" rx="10" fill="#fff" stroke="#ded8ca"/>
+    <text x="530" y="53">IquitiAPI</text>
+    <rect x="670" y="28" width="140" height="40" rx="10" fill="#fff" stroke="#ded8ca"/>
+    <text x="740" y="53">GrantDB</text>
+    <rect x="880" y="28" width="160" height="40" rx="10" fill="#2f78b8" stroke="#1f5f96"/>
+    <text x="960" y="53" fill="#ffffff">PartnerIframe</text>
+  </g>
+
+  <!-- Lifelines -->
+  <g stroke="#b9b3a4" stroke-width="1.5" stroke-dasharray="5 6">
+    <line x1="110" y1="78" x2="110" y2="720"/>
+    <line x1="320" y1="78" x2="320" y2="720"/>
+    <line x1="530" y1="78" x2="530" y2="720"/>
+    <line x1="740" y1="78" x2="740" y2="720"/>
+  </g>
+  <line x1="960" y1="78" x2="960" y2="720" stroke="#2f78b8" stroke-width="2.5" stroke-dasharray="5 6"/>
+
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#173f35"/>
+    </marker>
+    <marker id="arrow-reply" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#68746f"/>
+    </marker>
+    <marker id="arrow-partner" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#2f78b8"/>
+    </marker>
+  </defs>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#173f35">
+    <!-- 1 Learner -> Launcher -->
+    <line x1="110" y1="110" x2="312" y2="110" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="211" y="102" text-anchor="middle">Abre partner</text>
+
+    <!-- 2 Launcher -> Learner -->
+    <line x1="320" y1="160" x2="118" y2="160" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="211" y="152" text-anchor="middle">Modal consentimiento scopes</text>
+
+    <!-- 3 Learner -> Launcher -->
+    <line x1="110" y1="210" x2="312" y2="210" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="211" y="202" text-anchor="middle">Acepta o Continuar sin datos</text>
+
+    <!-- 4 Launcher -> IquitiAPI -->
+    <line x1="320" y1="260" x2="522" y2="260" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="421" y="252" text-anchor="middle">POST /api/partners/grants</text>
+
+    <!-- 5 IquitiAPI -> GrantDB -->
+    <line x1="530" y1="310" x2="732" y2="310" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="631" y="302" text-anchor="middle">Crea grant jti scopes TTL</text>
+
+    <!-- 6 IquitiAPI -.-> Launcher -->
+    <line x1="530" y1="360" x2="328" y2="360" stroke="#68746f" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-reply)"/>
+    <text x="429" y="352" text-anchor="middle" fill="#68746f">grantJwt + embedUrl</text>
+
+    <!-- 7 Launcher -> PartnerIframe -->
+    <line x1="320" y1="420" x2="952" y2="420" stroke="#2f78b8" stroke-width="2" marker-end="url(#arrow-partner)"/>
+    <text x="636" y="412" text-anchor="middle" fill="#1f5f96">Carga iframe allowlisted sandbox</text>
+
+    <!-- 8 Launcher -> PartnerIframe -->
+    <line x1="320" y1="480" x2="952" y2="480" stroke="#2f78b8" stroke-width="2" marker-end="url(#arrow-partner)"/>
+    <text x="636" y="472" text-anchor="middle" fill="#1f5f96">postMessage grantJwt targetOrigin</text>
+
+    <!-- 9 PartnerIframe -> IquitiAPI -->
+    <line x1="960" y1="540" x2="538" y2="540" stroke="#2f78b8" stroke-width="2" marker-end="url(#arrow-partner)"/>
+    <text x="749" y="532" text-anchor="middle" fill="#1f5f96">GET /api/partners/v1/context Bearer grant</text>
+
+    <!-- 10 IquitiAPI -> GrantDB -->
+    <line x1="530" y1="600" x2="732" y2="600" stroke="#173f35" stroke-width="1.8" marker-end="url(#arrow)"/>
+    <text x="631" y="592" text-anchor="middle">Valida jti scopes no revocado</text>
+
+    <!-- 11 IquitiAPI -.-> PartnerIframe -->
+    <line x1="530" y1="660" x2="952" y2="660" stroke="#2f78b8" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-partner)"/>
+    <text x="741" y="652" text-anchor="middle" fill="#1f5f96">DTO filtrado o vacio</text>
+  </g>
+</svg>
