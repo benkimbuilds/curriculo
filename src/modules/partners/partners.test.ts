@@ -10,20 +10,24 @@ import {
 import { sanitizeScopes } from "./types";
 
 describe("partner scopes", () => {
-  it("filters unknown scopes and blocks PII for minors", () => {
+  it("maps legacy scopes and blocks personal data for minors", () => {
     expect(
       sanitizeScopes(
         ["profile.email", "learning.current_week", "hack.me", "profile.display_name"],
         true,
       ),
-    ).toEqual(["learning.current_week"]);
+    ).toEqual(["curriculum_status"]);
   });
 
-  it("keeps allowed scopes for adults", () => {
-    expect(sanitizeScopes(["profile.email", "learning.enrollment"], false)).toEqual([
-      "profile.email",
-      "learning.enrollment",
+  it("keeps group scopes for adults and maps legacy aliases", () => {
+    expect(sanitizeScopes(["profile.email", "learning.enrollment", "personal"], false)).toEqual([
+      "personal",
     ]);
+  });
+
+  it("keeps empty grants empty", () => {
+    expect(sanitizeScopes([], false)).toEqual([]);
+    expect(sanitizeScopes(["personal"], true)).toEqual([]);
   });
 });
 
@@ -66,14 +70,14 @@ describe("partner grant jwt", () => {
       partnerId: "11111111-1111-1111-1111-111111111111",
       userId: "22222222-2222-2222-2222-222222222222",
       jti: "33333333-3333-3333-3333-333333333333",
-      scopes: ["learning.current_week"],
+      scopes: ["curriculum_status"],
       ttlSeconds: 120,
       secret,
     });
     const claims = verifyPartnerGrant(token, { secret });
     expect(claims.aud).toBe("11111111-1111-1111-1111-111111111111");
     expect(claims.sub).toBe("22222222-2222-2222-2222-222222222222");
-    expect(claims.scopes).toEqual(["learning.current_week"]);
+    expect(claims.scopes).toEqual(["curriculum_status"]);
   });
 
   it("rejects expired grants", () => {

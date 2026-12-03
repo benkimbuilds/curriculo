@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 
+import { type PartnerScope } from "@/modules/partners/types";
+import { FieldLabel } from "./partner-form";
 import {
-  MINOR_BLOCKED_SCOPES,
-  PARTNER_SCOPES,
-  type PartnerScope,
-} from "@/modules/partners/types";
-import { partnerScopeLabels } from "./partner-scope-labels";
+  toggleScopeGroup,
+  visiblePartnerScopeGroups,
+  type PartnerScopeGroup,
+} from "./partner-scope-groups";
 
 type PartnerConsentModalProps = {
   partnerName: string;
@@ -28,19 +29,13 @@ export function PartnerConsentModal({
   onContinueWithoutData,
   onConfirm,
 }: PartnerConsentModalProps) {
-  const availableScopes = useMemo(
-    () =>
-      PARTNER_SCOPES.filter((scope) => !(isMinor && MINOR_BLOCKED_SCOPES.includes(scope))),
-    [isMinor],
-  );
-  const [selected, setSelected] = useState<PartnerScope[]>(
-    initialScopes.filter((scope) => availableScopes.includes(scope)),
+  const groups = useMemo(() => visiblePartnerScopeGroups(isMinor), [isMinor]);
+  const [selected, setSelected] = useState<PartnerScope[]>(() =>
+    initialScopes.filter((scope) => groups.some((group) => group.id === scope)),
   );
 
-  function toggle(scope: PartnerScope) {
-    setSelected((current) =>
-      current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope],
-    );
+  function toggleGroup(group: PartnerScopeGroup) {
+    setSelected((current) => toggleScopeGroup(group, current).scopes);
   }
 
   return (
@@ -57,28 +52,29 @@ export function PartnerConsentModal({
           </p>
         ) : null}
         <ul className="partner-consent__scopes">
-          {availableScopes.map((scope) => {
-            const meta = partnerScopeLabels[scope];
-            const checked = selected.includes(scope);
+          {groups.map((group) => {
+            const checked = selected.includes(group.id);
             return (
-              <li key={scope}>
+              <li key={group.id}>
                 <label>
                   <input
                     checked={checked}
                     disabled={busy}
-                    onChange={() => toggle(scope)}
+                    onChange={() => toggleGroup(group)}
                     type="checkbox"
                   />
                   <span>
-                    <strong>{meta.label}</strong>
-                    <small>{meta.detail}</small>
+                    <FieldLabel help={group.help}>
+                      <strong>{group.label}</strong>
+                    </FieldLabel>
+                    <small>{group.detail}</small>
                   </span>
                 </label>
               </li>
             );
           })}
         </ul>
-        {availableScopes.length === 0 ? (
+        {groups.length === 0 ? (
           <p className="partner-consent__notice">No hay datos disponibles para compartir.</p>
         ) : null}
         <div className="partner-consent__actions">

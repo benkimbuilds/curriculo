@@ -1,19 +1,29 @@
-export const PARTNER_SCOPES = [
-  "profile.display_name",
-  "profile.locale",
-  "profile.email",
-  "learning.enrollment",
-  "learning.current_week",
-  "learning.progress_summary",
-] as const;
+export const PARTNER_SCOPES = ["personal", "curriculum_status"] as const;
 
 export type PartnerScope = (typeof PARTNER_SCOPES)[number];
 
-export const MINOR_BLOCKED_SCOPES: readonly PartnerScope[] = [
-  "profile.display_name",
-  "profile.locale",
-  "profile.email",
-];
+/** Datos personales no disponibles para menores. */
+export const MINOR_BLOCKED_SCOPES: readonly PartnerScope[] = ["personal"];
+
+const LEGACY_SCOPE_ALIASES: Record<string, PartnerScope | null> = {
+  "profile.display_name": "personal",
+  "profile.email": "personal",
+  "profile.locale": null,
+  "learning.enrollment": null,
+  "learning.current_week": "curriculum_status",
+  "learning.progress_summary": "curriculum_status",
+};
+
+export function selectablePartnerScopes(isMinor = false): PartnerScope[] {
+  return PARTNER_SCOPES.filter((scope) => !(isMinor && MINOR_BLOCKED_SCOPES.includes(scope)));
+}
+
+/** @deprecated Prefer baseline fields in context builder; kept for call-site compatibility. */
+export const ALWAYS_INCLUDED_PARTNER_SCOPES: readonly PartnerScope[] = [];
+
+export function withAlwaysIncludedScopes(scopes: readonly PartnerScope[], _isMinor = false): PartnerScope[] {
+  return [...new Set(scopes)];
+}
 
 export type PartnerStatus = "draft" | "pending_review" | "approved" | "revoked";
 export type PartnerEmbedMode = "iframe" | "agent_template";
@@ -51,6 +61,11 @@ export type PartnerLaunchItem = {
   status: PartnerStatus;
 };
 
+/**
+ * Contexto mínimo para partners.
+ * - profile: identidad (+ locale/inscripción baseline con cualquier grant)
+ * - curriculum: posición en el programa (solo con scope curriculum_status)
+ */
 export type PartnerContextDto = {
   partnerId: string;
   grantedAt: string;
@@ -59,16 +74,16 @@ export type PartnerContextDto = {
     displayName?: string;
     locale?: string;
     email?: string;
-  };
-  learning?: {
     enrollmentStatus?: string;
     enrollmentMode?: string;
-    currentWeek?: number | null;
-    completedWeeks?: number[];
-    progressSummary?: {
-      completedWeekCount: number;
-      activeEnrollment: boolean;
-    };
+  };
+  curriculum?: {
+    programName?: string;
+    weekNumber?: number | null;
+    weekTitle?: string;
+    moduleTitle?: string;
+    lessonTitle?: string;
+    lessonSlug?: string;
   };
 };
 
@@ -87,7 +102,18 @@ export function isPartnerScope(value: string): value is PartnerScope {
 }
 
 export function sanitizeScopes(input: readonly string[], isMinor: boolean): PartnerScope[] {
-  const unique = [...new Set(input.filter(isPartnerScope))];
-  if (!isMinor) return unique;
-  return unique.filter((scope) => !MINOR_BLOCKED_SCOPES.includes(scope));
+  const mapped: PartnerScope[] = [];
+  for (const value of input) {
+    if (isPartnerScope(value)) {
+      mapped.push(value);
+      continue;
+    }
+    if (value in LEGACY_SCOPE_ALIASES) {
+      const alias = LEGACY_SCOPE_ALIASES[value];
+      if (alias) mapped.push(alias);
+    }
+  }
+  const unique = [...new Set(mapped)];
+  if (isMinor) return unique.filter((scope) => !MINOR_BLOCKED_SCOPES.includes(scope));
+  return unique;
 }

@@ -1,13 +1,18 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { Braces, GraduationCap } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { createPartnerAction, type PartnerActionState } from "@/modules/partners/actions";
 import { assertHttpsEmbedUrl } from "@/modules/partners/origins";
-import type { PartnerEmbedMode } from "@/modules/partners/types";
+import type { PartnerContextDto, PartnerEmbedMode } from "@/modules/partners/types";
+import {
+  DEMO_CONTEXT_TEMPLATE,
+  PartnerDemoContextModal,
+} from "./partner-demo-context-modal";
 import {
   FieldLabel,
   OriginsField,
@@ -51,6 +56,37 @@ const EMPTY_DRAFT: OnboardingDraft = {
 
 const SANDBOX =
   "allow-scripts allow-forms allow-popups allow-same-origin allow-popups-to-escape-sandbox";
+
+function resolvePreviewTargetOrigin(url: string): string {
+  try {
+    if (url.startsWith("/") && !url.startsWith("//")) return window.location.origin;
+    return new URL(url).origin;
+  } catch {
+    return "*";
+  }
+}
+
+function postDemoContext(
+  frame: HTMLIFrameElement | null,
+  embedUrl: string,
+  context: PartnerContextDto,
+) {
+  if (!frame?.contentWindow) return;
+  const targetOrigin = resolvePreviewTargetOrigin(embedUrl);
+  frame.contentWindow.postMessage(
+    {
+      type: "iquiti.partner.grant",
+      grantJwt: "demo-preview-token",
+      contextUrl: null,
+      preview: true,
+      context: {
+        ...context,
+        grantedAt: new Date().toISOString(),
+      },
+    },
+    targetOrigin === "null" ? "*" : targetOrigin,
+  );
+}
 
 function isStepId(value: unknown): value is StepId {
   return value === "registra" || value === "prueba" || value === "revision" || value === "publicacion";
@@ -100,6 +136,11 @@ export function PartnerOnboardingWizard() {
   const [step, setStep] = useState<StepId>("registra");
   const [studentView, setStudentView] = useState(false);
   const [studentOpen, setStudentOpen] = useState(false);
+  const [demoContextOn, setDemoContextOn] = useState(false);
+  const [demoContextOpen, setDemoContextOpen] = useState(false);
+  const [demoContext, setDemoContext] = useState<PartnerContextDto>(DEMO_CONTEXT_TEMPLATE);
+  const previewFrameRef = useRef<HTMLIFrameElement>(null);
+  const studentFrameRef = useRef<HTMLIFrameElement>(null);
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -165,6 +206,36 @@ export function PartnerOnboardingWizard() {
     assertHttpsEmbedUrl(previewUrl) ||
     (previewUrl.startsWith("/") && !previewUrl.startsWith("//"));
   const stepIndex = STEPS.findIndex((item) => item.id === step);
+
+  useEffect(() => {
+    if (!demoContextOn || !previewReady) return;
+    const timer = window.setTimeout(() => {
+      if (!studentView) postDemoContext(previewFrameRef.current, previewUrl, demoContext);
+      if (studentView && studentOpen) {
+        postDemoContext(studentFrameRef.current, previewUrl, demoContext);
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [
+    demoContextOn,
+    demoContext,
+    previewReady,
+    previewUrl,
+    studentView,
+    studentOpen,
+    embedMode,
+  ]);
+
+  function sendConfiguredDemoContext(context: PartnerContextDto) {
+    setDemoContext(context);
+    setDemoContextOn(true);
+    setDemoContextOpen(false);
+    window.setTimeout(() => {
+      if (!studentView) postDemoContext(previewFrameRef.current, previewUrl, context);
+      else if (studentOpen) postDemoContext(studentFrameRef.current, previewUrl, context);
+    }, 50);
+    toast.success("Contexto demo enviado al iframe");
+  }
 
   if (!ready) {
     return (
@@ -322,9 +393,24 @@ export function PartnerOnboardingWizard() {
                     key={originsSeed}
                     onChange={setOrigins}
                   />
-                  <div className="partner-form__actions">
-                    <button className="button button--primary" disabled={pending} type="submit">
-                      Crear integración
+                  <div className="partner-form__actions partner-form__actions--split">
+                    <button
+                      className="button button--ghost"
+                      disabled={pending}
+                      name="intent"
+                      type="submit"
+                      value="save"
+                    >
+                      Guardar
+                    </button>
+                    <button
+                      className="button button--primary"
+                      disabled={pending}
+                      name="intent"
+                      type="submit"
+                      value="submit"
+                    >
+                      Mandar a revisión
                       <ArrowRight />
                     </button>
                   </div>
@@ -351,9 +437,22 @@ export function PartnerOnboardingWizard() {
                     }}
                     type="button"
                   >
+                    <GraduationCap aria-hidden="true" size={12} strokeWidth={2.2} />
                     {studentView ? "Salir de vista estudiante" : "Ver como estudiante"}
                   </button>
-                  <span className="partner-embed__badge">Prueba</span>
+                  <button
+                    className={
+                      demoContextOn
+                        ? "partner-sandbox__student-toggle is-active"
+                        : "partner-sandbox__student-toggle"
+                    }
+                    disabled={!previewReady}
+                    onClick={() => setDemoContextOpen(true)}
+                    type="button"
+                  >
+                    <Braces aria-hidden="true" size={12} strokeWidth={2.2} />
+                    Contexto de estudiante demo
+                  </button>
                 </div>
               </div>
 
@@ -362,6 +461,12 @@ export function PartnerOnboardingWizard() {
                   <iframe
                     className="partner-sandbox__frame"
                     key={`${iframeUrl}-${embedMode}`}
+                    onLoad={() => {
+                      if (demoContextOn) {
+                        postDemoContext(previewFrameRef.current, previewUrl, demoContext);
+                      }
+                    }}
+                    ref={previewFrameRef}
                     sandbox={SANDBOX}
                     src={iframeUrl.trim()}
                     title={name || "Vista previa partner"}
@@ -414,6 +519,12 @@ export function PartnerOnboardingWizard() {
                       </div>
                       <iframe
                         className="partner-embed__frame"
+                        onLoad={() => {
+                          if (demoContextOn) {
+                            postDemoContext(studentFrameRef.current, previewUrl, demoContext);
+                          }
+                        }}
+                        ref={studentFrameRef}
                         sandbox={SANDBOX}
                         src={iframeUrl.trim()}
                         title={name || "Vista estudiante"}
@@ -442,6 +553,14 @@ export function PartnerOnboardingWizard() {
           </div>
         ) : null}
       </section>
+
+      {demoContextOpen ? (
+        <PartnerDemoContextModal
+          initialContext={demoContext}
+          onApply={sendConfiguredDemoContext}
+          onCancel={() => setDemoContextOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

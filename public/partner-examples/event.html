@@ -103,12 +103,19 @@
         if (!event.data || typeof event.data !== "object") return;
         if (event.data.type !== "iquiti.partner.grant") return;
         parentOrigin = event.origin || "*";
+        const context = event.data.context;
         status.textContent = [
-          "Grant recibido",
+          event.data.preview ? "Grant demo recibido" : "Grant recibido",
           `origin: ${event.origin}`,
           `contextUrl: ${event.data.contextUrl || "(none)"}`,
           `grantJwt: ${String(event.data.grantJwt || "").slice(0, 28)}…`,
-        ].join("\n");
+          context
+            ? `demo: ${context.profile?.displayName || "—"} · ${context.profile?.enrollmentStatus || "—"}`
+            : "demo: (sin contexto embebido)",
+          context?.curriculum
+            ? `currículo: week ${context.curriculum.weekNumber ?? "—"} · ${context.curriculum.lessonTitle || context.curriculum.weekTitle || "—"}`
+            : null,
+        ].filter(Boolean).join("\n");
         push("in", event.data);
         emit("iquiti.partner.ready", { ok: true });
       });
