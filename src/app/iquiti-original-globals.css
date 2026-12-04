@@ -765,7 +765,7 @@
     -webkit-mask-position: 0 250%;
     mask-position: 0 250%;
   }
-  70%,
+  80%, /* cruce de 1.6 s (15 % más lento); reposo de 0.4 s */
   100% {
     -webkit-mask-position: 0 -150%;
     mask-position: 0 -150%;
