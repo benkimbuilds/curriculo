@@ -757,7 +757,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .dot-wave::before {
     opacity: 1;
-    animation: iq-dot-wave 3.6s var(--iq-ease-in-out) infinite;
+    animation: iq-dot-wave 3.76s var(--iq-ease-in-out) infinite;
   }
 }
 @keyframes iq-dot-wave {
@@ -765,7 +765,7 @@
     -webkit-mask-position: 0 250%;
     mask-position: 0 250%;
   }
-  44.4%, /* cruce de 1.6 s y reposo de 2 s */
+  46.8%, /* cruce de 1.76 s y reposo de 2 s */
   100% {
     -webkit-mask-position: 0 -150%;
     mask-position: 0 -150%;
