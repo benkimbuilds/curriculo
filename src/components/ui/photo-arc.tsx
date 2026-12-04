@@ -10,7 +10,7 @@ type PhotoArcProps = {
   className?: string;
 };
 
-const SPREAD = 30; // grados entre fotos vecinas (un poco menos con tarjetas más grandes)
+const SPREAD = 34; // grados entre fotos vecinas (tarjetas cuadradas, cinco fotos)
 const DRIFT = 0.18; // fotos por segundo en reposo
 
 /**
@@ -175,7 +175,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
                   src={item.image.src}
                   alt={item.image.alt || item.caption}
                   fill
-                  sizes="(min-width: 75rem) 21rem, (min-width: 40rem) 52vw, 78vw"
+                  sizes="(min-width: 75rem) 22rem, (min-width: 40rem) 40vw, 72vw"
                   quality={75}
                   priority={index === 0}
                   draggable={false}

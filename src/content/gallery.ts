@@ -1,74 +1,64 @@
 import type { MediaItem } from "./types";
 
 /**
- * Galería. Solo 6 imágenes del instituto (recortes 3:4 en /arc para nitidez en el arco).
- * Las conceptuales o renders deben indicarlo en `caption`.
+ * Galería. Cinco imágenes conceptuales cuadradas (960 × 960, WebP) en /concepto: muestran cómo
+ * podría verse el Centro y no son fotografías del espacio. Las conceptuales o renders deben
+ * indicarlo en `caption`; al publicar fotos reales, quitar «Imagen conceptual».
  */
 export const galleryItems: MediaItem[] = [
   {
     id: "g-01",
-    caption: "Espacio Iquiti",
-    ratio: "3/4",
+    caption: "Imagen conceptual · Laptop con identidad Iquiti",
+    ratio: "1/1",
     image: {
-      src: "/images/galeria/instituto/arc/arc-1.webp",
-      width: 744,
-      height: 992,
-      alt: "Vista del espacio Iquiti con pantallas, sillones y mesas de trabajo",
+      src: "/images/galeria/concepto/concepto-1.webp",
+      width: 960,
+      height: 960,
+      alt: "Imagen conceptual: Laptop sobre una mesa de concreto con el logotipo de Iquiti y líneas verdes en pantalla",
     },
   },
   {
     id: "g-02",
-    caption: "Lounge y salas",
-    ratio: "3/4",
+    caption: "Imagen conceptual · Gradas con plantas",
+    ratio: "1/1",
     image: {
-      src: "/images/galeria/instituto/arc/arc-2.webp",
-      width: 744,
-      height: 992,
-      alt: "Lounge frente a la Sala 01 con sillones y barra de trabajo",
+      src: "/images/galeria/concepto/concepto-2.webp",
+      width: 960,
+      height: 960,
+      alt: "Imagen conceptual: Gradas de madera con cojines y plantas frente a un muro oscuro con el símbolo de Iquiti",
     },
   },
   {
     id: "g-03",
-    caption: "Mesa colaborativa",
-    ratio: "3/4",
+    caption: "Imagen conceptual · Sesión en pizarrón",
+    ratio: "1/1",
     image: {
-      src: "/images/galeria/instituto/arc/arc-3.webp",
-      width: 744,
-      height: 992,
-      alt: "Mesa circular de trabajo alrededor de una columna con sillas altas",
+      src: "/images/galeria/concepto/concepto-3.webp",
+      width: 960,
+      height: 960,
+      alt: "Imagen conceptual: Cuatro personas planean un proyecto frente a un pizarrón con diagramas y notas adhesivas",
     },
   },
   {
     id: "g-04",
-    caption: "Área de estar",
-    ratio: "3/4",
+    caption: "Imagen conceptual · Mesa de trabajo",
+    ratio: "1/1",
     image: {
-      src: "/images/galeria/instituto/arc/arc-4.webp",
-      width: 744,
-      height: 992,
-      alt: "Lounge con sillones y sala de reunión acristalada al fondo",
+      src: "/images/galeria/concepto/concepto-4.webp",
+      width: 960,
+      height: 960,
+      alt: "Imagen conceptual: Equipo conversando alrededor de una mesa con laptops y notas, frente al símbolo de Iquiti",
     },
   },
   {
     id: "g-05",
-    caption: "Estaciones de trabajo",
-    ratio: "3/4",
+    caption: "Imagen conceptual · Área de cowork",
+    ratio: "1/1",
     image: {
-      src: "/images/galeria/instituto/arc/arc-5.webp",
-      width: 744,
-      height: 992,
-      alt: "Mesas de trabajo, cabina de madera y vista a la ciudad",
-    },
-  },
-  {
-    id: "g-06",
-    caption: "Rincón de conversación",
-    ratio: "3/4",
-    image: {
-      src: "/images/galeria/instituto/arc/arc-6.webp",
-      width: 744,
-      height: 992,
-      alt: "Sillones de colores alrededor de una mesa baja frente a la ventana",
+      src: "/images/galeria/concepto/concepto-5.webp",
+      width: 960,
+      height: 960,
+      alt: "Imagen conceptual: Personas trabajando en mesas compartidas de un espacio abierto con el logotipo de Iquiti en el muro",
     },
   },
 ];
