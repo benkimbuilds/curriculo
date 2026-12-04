@@ -153,7 +153,6 @@ export function SiteFooter({ platformHref = platformCta.href }: { platformHref?:
           <p className="type-meta text-fg-subtle normal-case tracking-normal">
             © {year}. Iquiti. Centro de Desarrollo Creativo, Emprendimiento y Tecnología.
           </p>
-          <p className="type-meta text-fg-subtle sm:text-right">{site.coordinate}</p>
         </div>
       </div>
     </footer>
