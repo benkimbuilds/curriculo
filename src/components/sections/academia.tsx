@@ -33,7 +33,7 @@ export function Academia({
             {academia.label}
           </h2>
           <div className="w-[min(100%,18rem)]" data-reveal="fade">
-            <Logo name="academia-tagline" alt="Iquiti, Academia de Tecnología" />
+            <Logo name="academia-horizontal" alt="Iquiti, Academia de Tecnología" />
           </div>
           <p className="type-body max-w-[42ch] text-fg-muted lg:text-right" data-reveal="fade-up">
             {academia.lead}
