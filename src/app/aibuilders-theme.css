@@ -14,7 +14,7 @@
   --cream: #f6f6f6;
   --line: #ededed;
   --muted: #5e5e5e;
-  --sun: #b2f3bd;
+  --sun: var(--iq-color-brand-green);
   --clay: #583877;
   --blue: #ededed;
   --leaf: #3e2754;
@@ -26,7 +26,7 @@
 }
 
 body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-body:not(:has([data-iquiti-home])) ::selection { background: #b2f3bd; color: #000; }
+body:not(:has([data-iquiti-home])) ::selection { background: var(--iq-color-brand-green-connection); color: #000; }
 .shell-width { max-width: 1152px; }
 .editorial-label, .eyebrow { color: #5e5e5e; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .08em; line-height: 1.5; }
 .logo__mark { height: auto; width: 5.5rem; }
