@@ -64,7 +64,7 @@ export const academia = {
   platform: {
     label: "[ CI - AT ]",
     title: "Plataforma de la Academia",
-    body: "Entra a la plataforma",
+    body: "Formación en Tecnología",
     cta: "Acceder",
   },
 } as const;
