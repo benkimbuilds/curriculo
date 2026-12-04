@@ -2,8 +2,6 @@ import { Logo } from "@/components/brand/logo";
 import { ThreadField } from "@/components/brand/thread-field";
 import { LetterSwap } from "@/components/motion/letter-swap";
 import { ButtonLink } from "@/components/ui/button";
-import { Meta } from "@/components/ui/meta";
-import { site } from "@/config/site";
 import { hero } from "@/content/home";
 
 /**
@@ -24,12 +22,6 @@ export function Hero() {
       <ThreadField anchorId="hero-node" className="absolute inset-0 -z-10 size-full" />
 
       <div className="mx-auto flex w-full max-w-content flex-1 flex-col px-gutter pt-6 pb-8 md:pt-8">
-        <div className="flex items-start justify-between gap-6" data-intro="fade">
-          <Meta className="hidden sm:block">{hero.eyebrow}</Meta>
-          <Meta className="ml-auto sm:hidden">{site.coordinate}</Meta>
-          <Meta className="ml-auto hidden sm:block">{hero.academy}</Meta>
-        </div>
-
         <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
           <h1 id="inicio-title">
             <span className="sr-only">

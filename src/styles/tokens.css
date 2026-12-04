@@ -3,7 +3,8 @@
 :root {
   --iq-color-brand-purple: #583877;
   --iq-color-brand-purple-deep: #3E2754;
-  --iq-color-brand-green: #B2F3BD;
+  --iq-color-brand-green: #7CD482; /* verde hoja */
+  --iq-color-brand-green-connection: #B2F3BD; /* variante: verde conexión */
   --iq-color-brand-black: #000000;
   --iq-color-brand-white: #FFFFFF;
   --iq-color-brand-gray: #3A3A3A;

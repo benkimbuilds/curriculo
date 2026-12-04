@@ -10,10 +10,11 @@ Estado (los consume `src/content/sponsors.ts`):
 |---|---|---|
 | Cursor | `cursor.svg` | Brand kit oficial (`cursor.com/brand` → `cursor-brand-assets.zip`), lockup horizontal 2D para fondo claro. |
 | Vercel | `vercel.svg` | Wordmark oficial publicado por Vercel. |
-| ElevenLabs | `elevenlabs.svg` | Logo negro oficial de `elevenlabs.io/brand`. |
+| ElevenLabs | `elevenlabs.svg` | Logo negro oficial de `elevenlabs.io/brand`. Hoy fuera de la tira. |
 | OpenAI | — | Sus guías de diseño solo ofrecen plantillas `.psb`; no publican SVG. |
 | Anthropic | — | No se encontró descarga pública del logotipo. |
-| HeyGen | — | Solo publican PNG a color. |
+| NVIDIA | — | Pendiente de logo oficial. |
+| IA+ México | — | Pendiente de logo oficial. |
 | AWS | — | Marca restringida: la descarga pasa por su programa de partners. |
 | Google Cloud | — | Marca restringida por sus lineamientos. |
 

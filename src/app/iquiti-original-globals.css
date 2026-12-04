@@ -99,12 +99,12 @@
   background-position: center;
 }
 
-/* Textura menuda: puntos de ~1.2px cada 10.4px, al 16% del texto de la superficie. */
+/* Textura menuda: puntos de ~1.55px cada 10.4px, al 22.4% del texto de la superficie (16% + 40%). */
 @utility dot-texture {
   background-image: radial-gradient(
     circle at center,
-    color-mix(in srgb, var(--iq-fg) 16%, transparent) 0.585px,
-    transparent 0.78px
+    color-mix(in srgb, var(--iq-fg) 22.4%, transparent) 0.777px,
+    transparent 1.035px
   );
   background-size: 10.4px 10.4px;
   background-position: center;
@@ -407,8 +407,8 @@
 }
 .photo-arc-card {
   position: relative;
-  flex: 0 0 clamp(15rem, 58vw, 21rem);
-  aspect-ratio: 3 / 4;
+  flex: 0 0 clamp(15rem, 62vw, 22rem);
+  aspect-ratio: 1 / 1;
   scroll-snap-align: center;
   overflow: hidden;
   border: 1px solid var(--iq-line);
@@ -424,9 +424,7 @@
 [data-arc="live"] .photo-arc-stage {
   position: relative;
   /* Alto justo para la tarjeta central; evita el vacío morado arriba/abajo. */
-  height: clamp(22rem, 46vw, 30rem);
-  perspective: 1400px;
-  perspective-origin: 50% 46%;
+  height: clamp(18rem, 36vw, 25rem);
   touch-action: pan-y;
 }
 [data-arc="live"] .photo-arc-track {
@@ -435,16 +433,18 @@
   display: block;
   overflow: visible;
   padding: 0;
-  transform-style: preserve-3d;
+  /* Perspectiva para cada tarjeta, pero aplanadas en un solo plano: se pintan por z-index y
+     nunca se cruzan en profundidad. */
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
 }
 [data-arc="live"] .photo-arc-card {
   position: absolute;
   top: 50%;
   left: 50%;
   flex: none;
-  /* Tope ~21rem: las fuentes 3:4 (~744px) siguen nítidas hasta ~2x */
-  width: clamp(14rem, 24vw, 21rem);
-  transform-style: preserve-3d;
+  /* Cuadradas. Tope ~22rem: las fuentes 960 × 960 siguen nítidas hasta ~2.7x */
+  width: clamp(14rem, 26vw, 22rem);
   will-change: transform;
 }
 .photo-arc-progress {
@@ -720,6 +720,58 @@
   }
 }
 
+/*
+ * Onda de puntos: una franja suave sube por la textura `dot-texture` y, a su paso, los puntos
+ * crecen y se oscurecen. Es una capa de la misma rejilla (mismo tamaño y posición, alineada)
+ * recortada por una máscara que se desplaza de abajo arriba. Decorativa: sin movimiento reducido
+ * no se dibuja, y en alto contraste tampoco.
+ */
+.dot-wave {
+  position: relative;
+  isolation: isolate;
+}
+.dot-wave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--iq-fg) 42%, transparent) 1.05px,
+    transparent 1.35px
+  );
+  background-size: 10.4px 10.4px;
+  background-position: center;
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 60%;
+  mask-size: 100% 60%;
+  /* Con tamaño 60 %, 250 % deja la franja bajo el borde inferior y −150 % sobre el superior. */
+  -webkit-mask-position: 0 250%;
+  mask-position: 0 250%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot-wave::before {
+    opacity: 1;
+    animation: iq-dot-wave 4.02s var(--iq-ease-in-out) infinite;
+  }
+}
+@keyframes iq-dot-wave {
+  0% {
+    -webkit-mask-position: 0 250%;
+    mask-position: 0 250%;
+  }
+  50.2%, /* cruce de 2.02 s y reposo de 2 s */
+  100% {
+    -webkit-mask-position: 0 -150%;
+    mask-position: 0 -150%;
+  }
+}
+
 /* FAQ: apertura animada donde el navegador soporte ::details-content. */
 .faq-item::details-content {
   block-size: 0;
@@ -768,5 +820,8 @@ html:has(.mobile-menu[open]) {
   }
   .dot-texture {
     background-image: none;
+  }
+  .dot-wave::before {
+    display: none;
   }
 }

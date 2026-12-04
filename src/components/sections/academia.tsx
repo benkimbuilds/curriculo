@@ -2,7 +2,6 @@ import { Logo } from "@/components/brand/logo";
 import { platformCta } from "@/components/layout/platform-cta";
 import { LetterSwap } from "@/components/motion/letter-swap";
 import { ButtonLink } from "@/components/ui/button";
-import { Meta } from "@/components/ui/meta";
 import { Container, Section } from "@/components/ui/section";
 import { academia } from "@/content/home";
 
@@ -59,11 +58,10 @@ export function Academia({
         <div
           id="plataforma"
           data-surface="accent"
-          className="dot-texture mt-10 grid gap-8 bg-bg p-6 text-fg sm:p-10 lg:mt-14 lg:grid-cols-12 lg:items-end lg:gap-8 lg:p-14"
+          className="dot-texture dot-wave mt-10 grid gap-8 bg-bg p-6 text-fg sm:p-10 lg:mt-14 lg:grid-cols-12 lg:items-end lg:gap-8 lg:p-14"
           data-reveal="fade-up"
         >
           <div className="lg:col-span-8">
-            <Meta tone="muted">{academia.platform.label}</Meta>
             {/* Giro 3D por letra sobre el borde inferior; el orden nace en el centro del texto. */}
             <LetterSwap
               as="h3"
@@ -72,7 +70,7 @@ export function Academia({
               from="center"
               trigger="hover"
               stagger={22}
-              className="type-title mt-6 block max-w-[16ch]"
+              className="type-title block max-w-[16ch]"
             />
             <p className="type-lead mt-6 max-w-[44ch] text-fg-muted">{academia.platform.body}</p>
           </div>

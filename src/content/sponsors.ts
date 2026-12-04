@@ -18,7 +18,7 @@ const logo = (file: string, name: string, width: number, height: number): ImageA
 /**
  * Aliados. Toda la tira va en nombres, por decisión de diseño: con logotipos de proporciones
  * tan distintas las alturas se descompensan y hacen falta escalas ópticas por marca. Los SVG
- * ya descargados (Cursor, Vercel, ElevenLabs) esperan en `public/brand/partners/`; para volver
+ * ya descargados (Cursor, Vercel y ElevenLabs, este último hoy fuera de la tira) esperan en `public/brand/partners/`; para volver
  * a mostrarlos basta añadir `logo: logo("vercel.svg", "Vercel", 262, 52)` a su entrada.
  */
 export const sponsors: Sponsor[] = [
@@ -26,8 +26,8 @@ export const sponsors: Sponsor[] = [
   { id: "cursor", name: "Cursor" },
   { id: "vercel", name: "Vercel" },
   { id: "anthropic", name: "Anthropic" },
-  { id: "elevenlabs", name: "ElevenLabs" },
-  { id: "heygen", name: "HeyGen" },
+  { id: "nvidia", name: "NVIDIA" },
+  { id: "ia-mas-mexico", name: "IA+ México" },
   { id: "aws", name: "AWS" },
   { id: "google-cloud", name: "Google Cloud" },
 ];

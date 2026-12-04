@@ -38,7 +38,7 @@ body:not(:has([data-iquiti-site])) a:not(.button):not(.btn-wipe) { color: inheri
 button, input, select, textarea { font: inherit; }
 button, select { cursor: pointer; }
 body:not(:has([data-iquiti-site])) :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid #583877; outline-offset: 3px; }
-body:not(:has([data-iquiti-site])) ::selection { background: #b2f3bd; color: #000; }
+body:not(:has([data-iquiti-site])) ::selection { background: var(--iq-color-brand-green-connection); color: #000; }
 
 .shell-width { margin-inline: auto; max-width: 1180px; width: calc(100% - 48px); }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }

@@ -10,12 +10,19 @@ type PhotoArcProps = {
   className?: string;
 };
 
-const SPREAD = 30; // grados entre fotos vecinas (un poco menos con tarjetas más grandes)
+const SPREAD = 36; // grados entre fotos vecinas
+/**
+ * Radio del arco en anchos de tarjeta. Con 2.02 y 36° las tarjetas visibles no se enciman, ni en
+ * reposo ni al pasar una a otra: en reposo el hueco es 25 % menor que con 2.2 y, en movimiento,
+ * queda un mínimo de ~15 px (calculado con la perspectiva de 1400 px) en cualquier ancho.
+ */
+const RADIUS_IN_CARDS = 2.02;
 const DRIFT = 0.18; // fotos por segundo en reposo
 
 /**
  * Arco de fotos en perspectiva. La del centro queda adelante y las laterales se alejan, se achican
- * y se disuelven. Gira solo; se puede arrastrar. Una barra marca el avance de la vuelta. Con
+ * y se disuelven. El orden de pintado lo decide `z-index` (sin `preserve-3d`), no la profundidad
+ * real. Gira solo; se puede arrastrar. Una barra marca el avance de la vuelta. Con
  * movimiento reducido o sin JS es una fila horizontal que se desplaza a mano. Cada pieza es solo la
  * fotografía (el pie queda en el nombre accesible, no en la tarjeta).
  */
@@ -53,7 +60,12 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
     let startX = 0;
     let startTarget = 0;
 
-    const radius = () => Math.min(580, Math.max(240, stage.clientWidth * 0.36));
+    // El radio sigue al ancho real de la tarjeta (cambia con el viewport); se mide fuera del bucle.
+    let cardWidth = cards[0]?.offsetWidth ?? 0;
+    const measure = () => {
+      cardWidth = cards[0]?.offsetWidth ?? cardWidth;
+    };
+    const radius = () => cardWidth * RADIUS_IN_CARDS;
 
     const place = () => {
       const r = radius();
@@ -63,6 +75,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
         const angle = (delta * SPREAD * Math.PI) / 180;
         const facing = Math.cos(angle);
         const depth = Math.max(0, facing) ** 3;
+        const distance = Math.abs(delta);
         const card = cards[i];
         if (!card) continue;
         const x = Math.sin(angle) * r;
@@ -71,7 +84,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
         const scale = 0.42 + depth * 0.58;
         card.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)})`;
         card.style.opacity = String(Math.min(1, depth * 2.4));
-        card.style.zIndex = String(Math.round(depth * 100));
+        card.style.zIndex = String(Math.round(1000 - distance * 100));
       }
       const progress = (((pos % count) + count) % count) / count;
       if (barRef.current) barRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
@@ -102,6 +115,8 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
       { rootMargin: "120px" },
     );
     io.observe(stage);
+    const ro = new ResizeObserver(measure);
+    if (cards[0]) ro.observe(cards[0]);
 
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
@@ -143,6 +158,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
+      ro.disconnect();
       stage.removeEventListener("pointerdown", onDown);
       stage.removeEventListener("pointermove", onMove);
       stage.removeEventListener("pointerup", onUp);
@@ -175,7 +191,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
                   src={item.image.src}
                   alt={item.image.alt || item.caption}
                   fill
-                  sizes="(min-width: 75rem) 21rem, (min-width: 40rem) 52vw, 78vw"
+                  sizes="(min-width: 75rem) 22rem, (min-width: 40rem) 40vw, 72vw"
                   quality={75}
                   priority={index === 0}
                   draggable={false}
