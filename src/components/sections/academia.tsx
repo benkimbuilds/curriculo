@@ -58,7 +58,7 @@ export function Academia({
         <div
           id="plataforma"
           data-surface="accent"
-          className="dot-texture mt-10 grid gap-8 bg-bg p-6 text-fg sm:p-10 lg:mt-14 lg:grid-cols-12 lg:items-end lg:gap-8 lg:p-14"
+          className="dot-texture dot-wave mt-10 grid gap-8 bg-bg p-6 text-fg sm:p-10 lg:mt-14 lg:grid-cols-12 lg:items-end lg:gap-8 lg:p-14"
           data-reveal="fade-up"
         >
           <div className="lg:col-span-8">

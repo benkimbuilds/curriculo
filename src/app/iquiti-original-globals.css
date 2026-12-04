@@ -720,6 +720,58 @@
   }
 }
 
+/*
+ * Onda de puntos: una franja suave sube por la textura `dot-texture` y, a su paso, los puntos
+ * crecen y se oscurecen. Es una capa de la misma rejilla (mismo tamaño y posición, alineada)
+ * recortada por una máscara que se desplaza de abajo arriba. Decorativa: sin movimiento reducido
+ * no se dibuja, y en alto contraste tampoco.
+ */
+.dot-wave {
+  position: relative;
+  isolation: isolate;
+}
+.dot-wave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--iq-fg) 42%, transparent) 1.05px,
+    transparent 1.35px
+  );
+  background-size: 10.4px 10.4px;
+  background-position: center;
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 60%;
+  mask-size: 100% 60%;
+  /* Con tamaño 60 %, 250 % deja la franja bajo el borde inferior y −150 % sobre el superior. */
+  -webkit-mask-position: 0 250%;
+  mask-position: 0 250%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot-wave::before {
+    opacity: 1;
+    animation: iq-dot-wave 5.5s var(--iq-ease-in-out) infinite;
+  }
+}
+@keyframes iq-dot-wave {
+  0% {
+    -webkit-mask-position: 0 250%;
+    mask-position: 0 250%;
+  }
+  70%,
+  100% {
+    -webkit-mask-position: 0 -150%;
+    mask-position: 0 -150%;
+  }
+}
+
 /* FAQ: apertura animada donde el navegador soporte ::details-content. */
 .faq-item::details-content {
   block-size: 0;
@@ -768,5 +820,8 @@ html:has(.mobile-menu[open]) {
   }
   .dot-texture {
     background-image: none;
+  }
+  .dot-wave::before {
+    display: none;
   }
 }
