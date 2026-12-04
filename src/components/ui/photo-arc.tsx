@@ -10,12 +10,14 @@ type PhotoArcProps = {
   className?: string;
 };
 
-const SPREAD = 34; // grados entre fotos vecinas (tarjetas cuadradas, cinco fotos)
+const SPREAD = 38; // grados entre fotos vecinas: en reposo la central y sus vecinas casi no se tocan
 const DRIFT = 0.18; // fotos por segundo en reposo
 
 /**
  * Arco de fotos en perspectiva. La del centro queda adelante y las laterales se alejan, se achican
- * y se disuelven. Gira solo; se puede arrastrar. Una barra marca el avance de la vuelta. Con
+ * y se funden con el fondo: las tarjetas son opacas y se oscurecen hacia el color de la superficie
+ * (velo `--arc-dim`) en lugar de volverse translúcidas, así una nunca se ve a través de otra. El
+ * orden de pintado lo decide `z-index` (sin `preserve-3d`), no la profundidad real. Gira solo; se puede arrastrar. Una barra marca el avance de la vuelta. Con
  * movimiento reducido o sin JS es una fila horizontal que se desplaza a mano. Cada pieza es solo la
  * fotografía (el pie queda en el nombre accesible, no en la tarjeta).
  */
@@ -63,6 +65,11 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
         const angle = (delta * SPREAD * Math.PI) / 180;
         const facing = Math.cos(angle);
         const depth = Math.max(0, facing) ** 3;
+        const distance = Math.abs(delta);
+        // 0 al centro → 1 al fondo (curva suave); pasado ~2.3 posiciones queda oculta del todo,
+        // ya fundida con el fondo, y ahí da el salto de un extremo al otro sin que se note.
+        const t = Math.min(1, Math.max(0, (distance - 0.2) / 2.1));
+        const dim = t * t * (3 - 2 * t);
         const card = cards[i];
         if (!card) continue;
         const x = Math.sin(angle) * r;
@@ -70,8 +77,9 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
         const z = (facing - 1) * r * 0.55;
         const scale = 0.42 + depth * 0.58;
         card.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${scale.toFixed(3)})`;
-        card.style.opacity = String(Math.min(1, depth * 2.4));
-        card.style.zIndex = String(Math.round(depth * 100));
+        card.style.setProperty("--arc-dim", dim.toFixed(3));
+        card.style.opacity = distance > 2.3 ? "0" : "1";
+        card.style.zIndex = String(Math.round(1000 - distance * 100));
       }
       const progress = (((pos % count) + count) % count) / count;
       if (barRef.current) barRef.current.style.transform = `scaleX(${progress.toFixed(4)})`;
@@ -155,6 +163,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
         card.style.transform = "";
         card.style.opacity = "";
         card.style.zIndex = "";
+        card.style.removeProperty("--arc-dim");
       }
     };
   }, [allowMotion, items.length]);

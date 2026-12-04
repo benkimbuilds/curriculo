@@ -425,8 +425,6 @@
   position: relative;
   /* Alto justo para la tarjeta central; evita el vacío morado arriba/abajo. */
   height: clamp(18rem, 36vw, 25rem);
-  perspective: 1400px;
-  perspective-origin: 50% 46%;
   touch-action: pan-y;
 }
 [data-arc="live"] .photo-arc-track {
@@ -435,7 +433,10 @@
   display: block;
   overflow: visible;
   padding: 0;
-  transform-style: preserve-3d;
+  /* Perspectiva para cada tarjeta, pero aplanadas en un solo plano: se pintan por z-index y
+     nunca se cruzan en profundidad. */
+  perspective: 1400px;
+  perspective-origin: 50% 46%;
 }
 [data-arc="live"] .photo-arc-card {
   position: absolute;
@@ -444,8 +445,17 @@
   flex: none;
   /* Cuadradas. Tope ~22rem: las fuentes 960 × 960 siguen nítidas hasta ~2.7x */
   width: clamp(14rem, 26vw, 22rem);
-  transform-style: preserve-3d;
   will-change: transform;
+}
+/* Velo del color de la superficie: oscurece las tarjetas laterales sin volverlas translúcidas. */
+[data-arc="live"] .photo-arc-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: var(--iq-bg);
+  opacity: var(--arc-dim, 0);
 }
 .photo-arc-progress {
   width: clamp(8rem, 22vw, 14rem);
