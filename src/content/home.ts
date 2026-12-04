@@ -62,7 +62,6 @@ export const academia = {
   ],
   verbs: ["Aprender", "Construir", "Conectar"],
   platform: {
-    label: "[ CI - AT ]",
     title: "Plataforma de la Academia",
     body: "Formación en Tecnología",
     cta: "Acceder",
