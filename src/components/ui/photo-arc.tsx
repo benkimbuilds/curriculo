@@ -10,7 +10,13 @@ type PhotoArcProps = {
   className?: string;
 };
 
-const SPREAD = 38; // grados entre fotos vecinas: en reposo la central y sus vecinas casi no se tocan
+const SPREAD = 36; // grados entre fotos vecinas
+/**
+ * Radio del arco en anchos de tarjeta. Con 2.2 y 36° las tarjetas visibles nunca se enciman, ni en
+ * reposo ni al pasar una a otra: queda un hueco mínimo de ~30 px (calculado con la perspectiva de
+ * 1400 px) en cualquier ancho de tarjeta.
+ */
+const RADIUS_IN_CARDS = 2.2;
 const DRIFT = 0.18; // fotos por segundo en reposo
 
 /**
@@ -55,7 +61,12 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
     let startX = 0;
     let startTarget = 0;
 
-    const radius = () => Math.min(580, Math.max(240, stage.clientWidth * 0.36));
+    // El radio sigue al ancho real de la tarjeta (cambia con el viewport); se mide fuera del bucle.
+    let cardWidth = cards[0]?.offsetWidth ?? 0;
+    const measure = () => {
+      cardWidth = cards[0]?.offsetWidth ?? cardWidth;
+    };
+    const radius = () => cardWidth * RADIUS_IN_CARDS;
 
     const place = () => {
       const r = radius();
@@ -110,6 +121,8 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
       { rootMargin: "120px" },
     );
     io.observe(stage);
+    const ro = new ResizeObserver(measure);
+    if (cards[0]) ro.observe(cards[0]);
 
     const onDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
@@ -151,6 +164,7 @@ export function PhotoArc({ items, className }: PhotoArcProps) {
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
+      ro.disconnect();
       stage.removeEventListener("pointerdown", onDown);
       stage.removeEventListener("pointermove", onMove);
       stage.removeEventListener("pointerup", onUp);
