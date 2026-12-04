@@ -9,7 +9,7 @@ export const faqItems: FaqItem[] = [
     status: "published",
     question: "¿Qué es Iquiti?",
     answer:
-      "Iquiti es el Centro de Innovación y Academia de Tecnología: un espacio que reúne formación aplicada, creación de soluciones y comunidad. Su nombre viene del náhuatl y significa «tejer».",
+      "Iquiti es el Centro de Desarrollo Creativo, Emprendimiento y Tecnología: un espacio que reúne formación aplicada, creación de soluciones y comunidad. Su nombre viene del náhuatl y significa «tejer».",
   },
   {
     id: "academia",

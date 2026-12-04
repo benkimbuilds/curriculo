@@ -151,7 +151,7 @@ export function SiteFooter({ platformHref = platformCta.href }: { platformHref?:
 
         <div className="flex flex-col gap-2 border-t border-line py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="type-meta text-fg-subtle normal-case tracking-normal">
-            © {year}. Iquiti. Centro de Innovación y Academia de Tecnología.
+            © {year}. Iquiti. Centro de Desarrollo Creativo, Emprendimiento y Tecnología.
           </p>
           <p className="type-meta text-fg-subtle sm:text-right">{site.coordinate}</p>
         </div>

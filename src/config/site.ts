@@ -12,9 +12,9 @@ const env = process.env;
 export const site = {
   name: "Centro Iquiti",
   shortName: "Iquiti",
-  title: "Iquiti — Centro de Innovación y Academia de Tecnología",
+  title: "Iquiti — Centro de Desarrollo Creativo, Emprendimiento y Tecnología",
   description:
-    "Iquiti es un Centro de Innovación que reúne formación aplicada, creación de soluciones y comunidad. Hogar de la Academia de Tecnología.",
+    "Iquiti es un Centro de Desarrollo Creativo, Emprendimiento y Tecnología que reúne formación aplicada, creación de soluciones y comunidad. Hogar de la Academia de Tecnología.",
   tagline: "Aprender. Construir. Conectar.",
   coordinate: "[ CI — AT ]",
   locale: "es_MX",

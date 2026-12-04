@@ -13,7 +13,7 @@ import { faqItems } from "@/content/faq";
 import { resolvePublicAccountCta } from "@/modules/authorization/account-link";
 
 export const metadata: Metadata = {
-  title: "Iquiti — Centro de Innovación y Academia de Tecnología",
+  title: "Iquiti — Centro de Desarrollo Creativo, Emprendimiento y Tecnología",
   description: "Iquiti reúne innovación, aprendizaje tecnológico y comunidad. Explora el currículo abierto de su Academia de Tecnología.",
 };
 
