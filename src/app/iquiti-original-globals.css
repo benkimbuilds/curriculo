@@ -99,12 +99,12 @@
   background-position: center;
 }
 
-/* Textura menuda: puntos de ~1.8px (+20% y +30%) cada 10.4px, al 22.4% del texto de la superficie (16% + 40%). */
+/* Textura menuda: puntos de ~1.6px cada 10.4px, al 22.4% del texto de la superficie (16% + 40%). */
 @utility dot-texture {
   background-image: radial-gradient(
     circle at center,
-    color-mix(in srgb, var(--iq-fg) 22.4%, transparent) 0.913px,
-    transparent 1.217px
+    color-mix(in srgb, var(--iq-fg) 22.4%, transparent) 0.822px,
+    transparent 1.095px
   );
   background-size: 10.4px 10.4px;
   background-position: center;
