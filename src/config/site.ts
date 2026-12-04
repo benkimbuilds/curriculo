@@ -16,7 +16,6 @@ export const site = {
   description:
     "Iquiti es un Centro de Desarrollo Creativo, Emprendimiento y Tecnología que reúne formación aplicada, creación de soluciones y comunidad. Hogar de la Academia de Tecnología.",
   tagline: "Aprender. Construir. Conectar.",
-  coordinate: "[ CI — AT ]",
   locale: "es_MX",
   url: env.SITE_URL ?? "http://localhost:3000",
   /** Solo se permite indexar cuando el contenido está aprobado. */
