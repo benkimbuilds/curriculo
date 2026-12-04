@@ -5,10 +5,9 @@
 
 export const hero = {
   eyebrow: "Centro de Innovación",
-  academy: "Academia de Tecnología",
   title: "Iquiti",
   titleNote: "Centro de Innovación",
-  lead: "Un entorno para crecer en comunidad, aprender construyendo y desarrollar nuevas habilidades tecnológicas.",
+  lead: "Un entorno para crecer en comunidad, aprender construyendo, emprender y desarrollar nuevas habilidades tecnológicas.",
   primaryCta: { label: "Conoce Iquiti", href: "#intro" },
   secondaryCta: { label: "Academia de Tecnología", href: "#academia" },
 } as const;

@@ -25,9 +25,7 @@ export function Hero() {
 
       <div className="mx-auto flex w-full max-w-content flex-1 flex-col px-gutter pt-6 pb-8 md:pt-8">
         <div className="flex items-start justify-between gap-6" data-intro="fade">
-          <Meta className="hidden sm:block">{hero.eyebrow}</Meta>
           <Meta className="ml-auto sm:hidden">{site.coordinate}</Meta>
-          <Meta className="ml-auto hidden sm:block">{hero.academy}</Meta>
         </div>
 
         <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
