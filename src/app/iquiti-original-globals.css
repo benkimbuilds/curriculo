@@ -757,7 +757,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .dot-wave::before {
     opacity: 1;
-    animation: iq-dot-wave 5.5s var(--iq-ease-in-out) infinite;
+    animation: iq-dot-wave 2s var(--iq-ease-in-out) infinite;
   }
 }
 @keyframes iq-dot-wave {
