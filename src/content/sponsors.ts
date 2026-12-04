@@ -27,7 +27,7 @@ export const sponsors: Sponsor[] = [
   { id: "vercel", name: "Vercel" },
   { id: "anthropic", name: "Anthropic" },
   { id: "nvidia", name: "NVIDIA" },
-  { id: "ia-mas", name: "IA+" },
+  { id: "ia-mas-mexico", name: "IA+ México" },
   { id: "aws", name: "AWS" },
   { id: "google-cloud", name: "Google Cloud" },
 ];

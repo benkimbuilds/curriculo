@@ -14,7 +14,7 @@ Estado (los consume `src/content/sponsors.ts`):
 | OpenAI | — | Sus guías de diseño solo ofrecen plantillas `.psb`; no publican SVG. |
 | Anthropic | — | No se encontró descarga pública del logotipo. |
 | NVIDIA | — | Pendiente de logo oficial. |
-| IA+ | — | Pendiente de logo oficial. |
+| IA+ México | — | Pendiente de logo oficial. |
 | AWS | — | Marca restringida: la descarga pasa por su programa de partners. |
 | Google Cloud | — | Marca restringida por sus lineamientos. |
 
