@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 type MailpitMessage = { ID: string; To: Array<{ Address: string }>; Subject: string };
 
@@ -26,6 +26,27 @@ function firstUrl(body: string): string {
   const match = body.match(/https?:\/\/[^\s<>"]+/);
   if (!match) throw new Error("Message did not contain a URL");
   return match[0].replace(/&amp;/g, "&");
+}
+
+/**
+ * New learners are sent to the skill diagnostic before the program. Answers
+ * the first option everywhere ("never used it"), which skips the knowledge
+ * checks, and continues to the dashboard from the skill map.
+ */
+async function completeSkillDiagnostic(page: Page) {
+  await expect(page).toHaveURL(/\/diagnostico$/);
+  await page.getByRole("button", { name: "Empezar" }).click();
+  for (let area = 1; area <= 12; area += 1) {
+    await expect(page.getByText(`Área ${area} de 12`)).toBeVisible();
+    for (const question of await page.locator("fieldset").all()) {
+      await question.getByRole("radio").first().check();
+    }
+    await page.getByRole("button", { name: area === 12 ? "Ver mi mapa de habilidades" : "Siguiente" }).click();
+  }
+  await expect(page).toHaveURL(/\/diagnostico\/resultado$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Tu punto de partida" })).toBeVisible();
+  await page.getByRole("link", { name: "Ir a mi inicio" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 test("public pages fit a phone viewport without dated geographic branding", async ({ page }) => {
@@ -70,6 +91,7 @@ test("curriculum facts keep readable space on both sides of column dividers", as
 });
 
 test("registration, verification, protected learning, sign-out, and recovery", async ({ page }) => {
+  test.setTimeout(60_000);
   const email = `ruta-e2e-${Date.now()}@example.test`;
   const oldPassword = "ruta-e2e-password-123";
   const newPassword = "ruta-e2e-password-456";
@@ -85,6 +107,7 @@ test("registration, verification, protected learning, sign-out, and recovery", a
   const verificationBody = await latestMessage(email, "Verifica");
   await page.goto(firstUrl(verificationBody));
   await page.goto("/dashboard");
+  await completeSkillDiagnostic(page);
   await expect(page.getByRole("heading", { level: 1, name: /Hola/i })).toBeVisible();
 
   await page.getByLabel("Abrir menú de cuenta").first().click();
@@ -141,6 +164,8 @@ test("full library search and progress stay separate from the guided core", asyn
   const registration = await page.request.post("/api/auth/sign-up/email", { data: { name: "Persona biblioteca", email, password, callbackURL: "/dashboard" } });
   expect(registration.ok()).toBe(true);
   await page.goto(firstUrl(await latestMessage(email, "Verifica")));
+  await page.goto("/programa/biblioteca");
+  await completeSkillDiagnostic(page);
   await page.goto("/programa/biblioteca");
   await expect(page.getByRole("heading", { level: 1, name: "Currículo completo" })).toBeVisible();
   await expect(page.locator(".curriculum-scope")).toContainText("197 materiales");

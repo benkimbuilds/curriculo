@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { auditEvents, skillDiagnostics, user } from "@/db/schema";
 
-import { resolveOpenPhase } from "./phases";
+import { resolveOpenPhase, startsWithDiagnostic } from "./phases";
 import { programDiagnostic } from "./program-diagnostic";
 import { DiagnosticAnswerError, DiagnosticIncompleteError } from "./scoring";
 import {
@@ -49,6 +49,17 @@ describe("phase policy", () => {
     expect(resolveOpenPhase({ ...state, baselineCompleted: true })).toBeNull();
     expect(resolveOpenPhase({ ...state, baselineCompleted: true, programCompleted: true })).toBe("final");
     expect(resolveOpenPhase({ baselineCompleted: true, finalCompleted: true, programCompleted: true })).toBeNull();
+  });
+
+  it("makes the baseline part of onboarding for learners, not for the team", () => {
+    expect(startsWithDiagnostic(["student"])).toBe(true);
+    // An enrollment without a role yet still reaches the program as a learner.
+    expect(startsWithDiagnostic([])).toBe(true);
+    expect(startsWithDiagnostic(["student", "partner_developer"])).toBe(true);
+    expect(startsWithDiagnostic(["student", "instructor"])).toBe(false);
+    expect(startsWithDiagnostic(["administrator"])).toBe(false);
+    expect(startsWithDiagnostic(["developer_administrator"])).toBe(false);
+    expect(startsWithDiagnostic(["curriculum_editor", "student"])).toBe(false);
   });
 });
 

@@ -126,7 +126,7 @@ export function DiagnosticFlow({
     const minimumQuestions = questions.filter((question) => !question.requires).length;
     return (
       <section className="diagnostic-intro">
-        <p className="eyebrow">{phase === "baseline" ? "Antes de tu primera lección" : "Cierre del programa"}</p>
+        <p className="eyebrow">{phase === "baseline" ? "Diagnóstico inicial" : "Diagnóstico final"}</p>
         <h1 ref={headingRef} tabIndex={-1}>
           {phase === "baseline"
             ? `${firstName ? `${firstName}, cuéntanos` : "Cuéntanos"} desde dónde empiezas`

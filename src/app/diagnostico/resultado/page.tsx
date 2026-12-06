@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Tu mapa de habilidades" };
 const dateFormat = new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" });
 
 export default async function DiagnosticResultPage() {
-  const context = await loadStudentContext("/diagnostico/resultado");
+  const context = await loadStudentContext("/diagnostico/resultado", { skipDiagnosticGate: true });
   const { profile, openPhase } = await getDiagnosticState({
     userId: context.user.id,
     programCompleted: context.enrollment.status === "completed",

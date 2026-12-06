@@ -28,7 +28,7 @@ async function loadSavedAnswers(userId: string, phase: "baseline" | "final"): Pr
 
 // Rendering never writes: the attempt row is created by the first server action.
 export default async function DiagnosticPage() {
-  const context = await loadStudentContext("/diagnostico");
+  const context = await loadStudentContext("/diagnostico", { skipDiagnosticGate: true });
   const { openPhase } = await getDiagnosticState({
     userId: context.user.id,
     programCompleted: context.enrollment.status === "completed",
