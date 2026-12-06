@@ -1,0 +1,106 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { skills } from "@/modules/skills/taxonomy";
+import type { SkillResults } from "@/modules/skills/types";
+
+import { radarLabelPlacement, radarPoint, radarRing, radarSector } from "./radar-geometry";
+import { formatSkillDelta, SkillBreakdown, SkillSummary } from "./skill-breakdown";
+import { SkillRadar } from "./skill-radar";
+
+function resultsWith(scores: Partial<Record<string, number>>): SkillResults {
+  return {
+    skills: skills.map(({ id }) => ({ skillId: id, score: scores[id] ?? 0 })),
+    technical: 10,
+    soft: 20,
+    overall: 13,
+  };
+}
+
+const baseline = resultsWith({ tooling: 40, "html-css": 80 });
+const final = { ...resultsWith({ tooling: 90, "html-css": 80, javascript: 100 }), technical: 60, soft: 20, overall: 47 };
+
+describe("radar geometry", () => {
+  it("starts at the top and goes clockwise", () => {
+    expect(radarPoint(0, 12, 100)).toEqual({ x: 200, y: 46 });
+    expect(radarPoint(3, 12, 100)).toEqual({ x: 304, y: 150 });
+    expect(radarPoint(6, 12, 100)).toEqual({ x: 200, y: 254 });
+    expect(radarPoint(9, 12, 50)).toEqual({ x: 148, y: 150 });
+  });
+
+  it("keeps every score on the chart", () => {
+    expect(radarPoint(4, 12, 0)).toEqual({ x: 200, y: 150 });
+    expect(radarPoint(0, 12, 140)).toEqual(radarPoint(0, 12, 100));
+    expect(radarPoint(0, 12, -5)).toEqual(radarPoint(0, 12, 0));
+  });
+
+  it("draws rings and the soft-skill sector from the same vertices", () => {
+    expect(radarRing(12, 1).split(" ")).toHaveLength(12);
+    const sector = radarSector(8, 11, 12).split(" ");
+    expect(sector).toHaveLength(7);
+    expect(sector[0]).toBe("200,150");
+    const outer = radarRing(12, 1).split(" ");
+    expect(sector.slice(2, 6)).toEqual(outer.slice(8, 12));
+  });
+
+  it("grows labels away from the chart and inside its box", () => {
+    expect(radarLabelPlacement(0, 12)).toMatchObject({ horizontal: "center", vertical: "bottom" });
+    expect(radarLabelPlacement(3, 12)).toMatchObject({ horizontal: "start", vertical: "middle" });
+    expect(radarLabelPlacement(6, 12)).toMatchObject({ horizontal: "center", vertical: "top" });
+    expect(radarLabelPlacement(9, 12)).toMatchObject({ horizontal: "end", vertical: "middle" });
+    for (let index = 0; index < 12; index += 1) {
+      const placement = radarLabelPlacement(index, 12);
+      expect(placement.left, `axis ${index}`).toBeGreaterThan(0);
+      expect(placement.left, `axis ${index}`).toBeLessThan(100);
+      expect(placement.top, `axis ${index}`).toBeGreaterThan(0);
+      expect(placement.top, `axis ${index}`).toBeLessThan(100);
+      expect(placement.maxWidth, `axis ${index}`).toBeGreaterThanOrEqual(20);
+    }
+  });
+});
+
+describe("skill radar", () => {
+  it("plots the starting point alone", () => {
+    const html = renderToStaticMarkup(<SkillRadar baseline={baseline} />);
+    expect(html.match(/skill-radar__series--current/g)).toHaveLength(1);
+    expect(html).not.toContain("skill-radar__series--before");
+    expect(html).not.toContain("Al inicio");
+    expect(html).toContain("Terminal, Git y GitHub: 40;");
+    for (const skill of skills) expect(html).toContain(`>${skill.shortLabel}</span>`);
+  });
+
+  it("draws the starting point under the final profile", () => {
+    const html = renderToStaticMarkup(<SkillRadar baseline={baseline} final={final} />);
+    expect(html.indexOf("skill-radar__series--before")).toBeGreaterThan(-1);
+    expect(html.indexOf("skill-radar__series--before")).toBeLessThan(html.indexOf("skill-radar__series--current"));
+    expect(html).toContain("Al inicio");
+    expect(html).toContain("Al terminar");
+    expect(html).toContain("Terminal, Git y GitHub: de 40 a 90;");
+  });
+});
+
+describe("skill breakdown", () => {
+  it("formats growth with a sign", () => {
+    expect([12, 0, -3].map(formatSkillDelta)).toEqual(["+12", "0", "−3"]);
+  });
+
+  it("lists every skill with its level and the weeks that develop it", () => {
+    const html = renderToStaticMarkup(<SkillBreakdown baseline={baseline} />);
+    expect(html.match(/class="skill-row"/g)).toHaveLength(12);
+    expect(html).toContain("Sólido");
+    expect(html).toContain("Por descubrir");
+    expect(html).toContain("Lo trabajas en las semanas 3, 5, 6 y 12.");
+    expect(html).toContain("Lo trabajas en la semana 7.");
+    expect(html).not.toContain("skill-row__delta");
+  });
+
+  it("shows where each skill started once there is a final diagnostic", () => {
+    const html = renderToStaticMarkup(<SkillBreakdown baseline={baseline} dense final={final} />);
+    expect(html).toContain('<span class="skill-row__delta is-growth">+50</span>');
+    expect(html).toContain('<span class="skill-row__delta">0</span>');
+    expect(html).not.toContain("Lo trabajas en");
+    const summary = renderToStaticMarkup(<SkillSummary baseline={baseline} final={final} />);
+    expect(summary).toContain("+34 desde el inicio");
+    expect(summary).toContain("0 desde el inicio");
+  });
+});
