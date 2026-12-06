@@ -77,3 +77,52 @@ export interface DiagnosticDefinition {
 
 /** Question id -> chosen option id. */
 export type DiagnosticAnswers = Readonly<Record<string, string>>;
+
+/** What the browser receives: no credits, so the answer key stays on the server. */
+export interface PublicDiagnosticQuestion {
+  id: string;
+  skillId: SkillId;
+  kind: DiagnosticQuestionKind;
+  prompt: string;
+  code?: string;
+  options: readonly { id: string; label: string }[];
+  /** Shown only after one of `optionIds` is chosen on `questionId`. */
+  requires?: { questionId: string; optionIds: readonly string[] };
+}
+
+export interface SkillScore {
+  skillId: SkillId;
+  /** 0 to 100. */
+  score: number;
+}
+
+/** Snapshot stored with a completed diagnostic and plotted on the radar. */
+export interface SkillResults {
+  skills: readonly SkillScore[];
+  technical: number;
+  soft: number;
+  overall: number;
+}
+
+export type SkillLevelId = "starting" | "developing" | "capable" | "strong";
+
+export interface SkillLevel {
+  id: SkillLevelId;
+  label: string;
+  /** Lowest score that reaches this level. */
+  from: number;
+}
+
+export interface SkillDelta {
+  skillId: SkillId;
+  baseline: number;
+  final: number;
+  delta: number;
+}
+
+export interface SkillComparison {
+  skills: readonly SkillDelta[];
+  technical: number;
+  soft: number;
+  overall: number;
+}
