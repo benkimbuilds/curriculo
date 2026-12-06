@@ -17,6 +17,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import type { SkillResults } from "../modules/skills/types";
+
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -99,6 +101,11 @@ export const mailStatusEnum = pgEnum("mail_status", [
   "processing",
   "sent",
   "failed",
+]);
+export const skillDiagnosticPhaseEnum = pgEnum("skill_diagnostic_phase", ["baseline", "final"]);
+export const skillDiagnosticStatusEnum = pgEnum("skill_diagnostic_status", [
+  "in_progress",
+  "completed",
 ]);
 
 // Better Auth core schema. Export names intentionally match Better Auth model names.
@@ -477,6 +484,37 @@ export const weekProgress = pgTable(
     ...timestamps,
   },
   (table) => [unique("week_progress_version_unique").on(table.enrollmentId, table.weekId, table.contentVersion)],
+);
+
+// One attempt per person, diagnostic and phase. It belongs to the person rather
+// than to an enrollment so joining a cohort later keeps the original baseline.
+export const skillDiagnostics = pgTable(
+  "skill_diagnostics",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    diagnosticId: varchar("diagnostic_id", { length: 100 }).notNull(),
+    diagnosticVersion: integer("diagnostic_version").notNull(),
+    phase: skillDiagnosticPhaseEnum("phase").notNull(),
+    status: skillDiagnosticStatusEnum("status").default("in_progress").notNull(),
+    answers: jsonb("answers").$type<Record<string, string>>().default({}).notNull(),
+    // Scores are frozen at completion so later edits to the question bank
+    // never rewrite what a learner was shown.
+    results: jsonb("results").$type<SkillResults>(),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    unique("skill_diagnostic_attempt_unique").on(table.userId, table.diagnosticId, table.phase),
+    check("skill_diagnostic_version_positive", sql`${table.diagnosticVersion} > 0`),
+    check(
+      "skill_diagnostic_completion_valid",
+      sql`(${table.status} = 'completed') = (${table.completedAt} is not null and ${table.results} is not null)`,
+    ),
+  ],
 );
 
 export const submissions = pgTable(
@@ -936,6 +974,7 @@ export const schema = {
   cohortInvitations,
   lessonProgress,
   weekProgress,
+  skillDiagnostics,
   submissions,
   submissionArtifacts,
   evaluationRuns,
