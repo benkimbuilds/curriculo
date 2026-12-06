@@ -4,10 +4,12 @@ import { z } from "zod";
 
 import { BackLink } from "@/components/back-link";
 import { ArrowRight, Clock, User } from "@/components/icons";
+import { LearnerSkillProfile } from "@/components/skills/learner-skill-profile";
 import { Avatar, ProgressBar, StatusPill } from "@/components/ui";
 import { getCurrentSession } from "@/modules/auth/session";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { getMenteeDetail, type MenteeAttentionReason } from "@/modules/mentoring/service";
+import { getSkillProfile } from "@/modules/skills/service";
 import { AuthorizationDeniedError, ResourceNotFoundError } from "@/shared/errors";
 import { AssignmentQuickActions } from "../../assignment-quick-actions";
 import { MenteeNotesPanel } from "./mentee-notes-panel";
@@ -57,6 +59,8 @@ export default async function MenteeDetailPage({
   }
 
   const { student, assignment, signals, reviewable, notes, events, availableMentors } = detail;
+  // Loaded only after getMenteeDetail authorized this viewer for this student.
+  const skillProfile = await getSkillProfile(student.id);
   const primaryReason = signals.attentionReasons[0];
 
   const mentorChoices = availableMentors.map((mentor) => ({
@@ -158,6 +162,16 @@ export default async function MenteeDetailPage({
                 ))}
               </ul>
             ) : null}
+          </section>
+
+          <section className="admin-user-card">
+            <div className="admin-user-card__head">
+              <div>
+                <p className="eyebrow">Diagnóstico de habilidades</p>
+                <h2>{skillProfile.final ? "Mapa de habilidades: inicio y cierre" : "Mapa de habilidades al inicio"}</h2>
+              </div>
+            </div>
+            <LearnerSkillProfile profile={skillProfile} />
           </section>
 
           <MenteeReviewPanel

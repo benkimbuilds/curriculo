@@ -157,6 +157,9 @@ export function DiagnosticFlow({
           <li>
             <strong>Puedes pausar.</strong> Tu avance se guarda al pasar de área y lo retomas donde lo dejaste.
           </li>
+          <li>
+            <strong>Es tuyo.</strong> Tu resultado lo ven solo tú y el equipo que te acompaña en el programa.
+          </li>
         </ul>
         <button className="button button--primary button--large" onClick={() => setStep(0)} type="button">
           Empezar <ArrowRight />

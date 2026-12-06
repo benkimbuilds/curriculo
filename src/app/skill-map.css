@@ -295,3 +295,16 @@
 .skill-growth em { color: #1f5c33; font-size: 30px; font-style: normal; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
 .skill-growth strong { font-size: 14px; font-weight: 650; line-height: 1.35; margin-top: 4px; }
 .skill-growth span { color: #3d5a47; font-size: 13px; }
+
+/* Mapa de habilidades de una persona en las vistas del equipo. */
+
+.learner-skill-profile { container-type: inline-size; display: grid; gap: 20px; min-width: 0; }
+.learner-skill-profile__body { display: grid; gap: 20px; min-width: 0; }
+.learner-skill-profile__dates,
+.learner-skill-profile__empty,
+.learner-skill-profile__note { color: #5e5e5e; font-size: 13px; line-height: 1.5; margin: 0; }
+.learner-skill-profile__note { border-top: 1px solid var(--line); padding-top: 14px; }
+
+@container (min-width: 760px) {
+  .learner-skill-profile__body { align-items: start; gap: 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

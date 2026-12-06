@@ -5,6 +5,7 @@ import { compareSkillResults } from "@/modules/skills/scoring";
 import { skills } from "@/modules/skills/taxonomy";
 import type { SkillResults } from "@/modules/skills/types";
 
+import { LearnerSkillProfile } from "./learner-skill-profile";
 import { radarLabelPlacement, radarPoint, radarRing, radarSector } from "./radar-geometry";
 import { formatSkillDelta, SkillBreakdown, SkillGrowth, SkillSummary } from "./skill-breakdown";
 import { SkillMapCard } from "./skill-map-card";
@@ -144,5 +145,36 @@ describe("skill map card", () => {
     expect(html).toContain("+34 desde tu");
     expect(html).toContain("skill-radar__series--before");
     expect(html).not.toContain("Terminaste el programa.");
+  });
+});
+
+describe("learner skill profile for the team", () => {
+  const completedAt = new Date("2026-03-02T18:00:00Z");
+
+  it("says so when the learner has not taken the diagnostic", () => {
+    const html = renderToStaticMarkup(<LearnerSkillProfile profile={{ baseline: null, final: null }} />);
+    expect(html).toContain("Todavía no completa el diagnóstico inicial.");
+    expect(html).not.toContain("skill-radar");
+  });
+
+  it("shows the starting point, then the growth", () => {
+    const start = renderToStaticMarkup(
+      <LearnerSkillProfile profile={{ baseline: { results: baseline, completedAt }, final: null }} />,
+    );
+    expect(start).toContain("Diagnóstico inicial: 2 mar 2026");
+    expect(start).toContain("Diagnóstico final pendiente");
+    expect(start).not.toContain("skill-radar__series--before");
+
+    const end = renderToStaticMarkup(
+      <LearnerSkillProfile
+        profile={{
+          baseline: { results: baseline, completedAt },
+          final: { results: final, completedAt: new Date("2026-06-01T18:00:00Z") },
+        }}
+      />,
+    );
+    expect(end).toContain("Diagnóstico final: 1 jun 2026");
+    expect(end).toContain("skill-radar__series--before");
+    expect(end).toContain("+34 desde el inicio");
   });
 });
