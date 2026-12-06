@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { loadStudentContext } from "@/app/(app)/programa/student-data";
 import { ArrowRight } from "@/components/icons";
-import { SkillBreakdown, SkillSummary } from "@/components/skills/skill-breakdown";
+import { SkillBreakdown, SkillGrowth, SkillSummary } from "@/components/skills/skill-breakdown";
 import { SkillRadar } from "@/components/skills/skill-radar";
 import { getDiagnosticState } from "@/modules/skills/service";
 
@@ -18,7 +18,7 @@ export default async function DiagnosticResultPage() {
     userId: context.user.id,
     programCompleted: context.enrollment.status === "completed",
   });
-  const { baseline, final } = profile;
+  const { baseline, final, comparison } = profile;
   if (!baseline) redirect("/diagnostico");
 
   return (
@@ -28,7 +28,7 @@ export default async function DiagnosticResultPage() {
         <h1>{final ? "Así creciste en el programa" : "Tu punto de partida"}</h1>
         <p className="lede">
           {final
-            ? `La línea punteada es tu diagnóstico del ${dateFormat.format(baseline.completedAt)}; el área morada, el del ${dateFormat.format(final.completedAt)}.`
+            ? `La línea punteada es tu diagnóstico inicial (${dateFormat.format(baseline.completedAt)}); el área morada, el final (${dateFormat.format(final.completedAt)}).`
             : "Este mapa muestra lo que traes hoy en cada habilidad del programa. No hay un resultado bueno o malo: es la referencia contra la que vas a medir tu avance al terminar."}
         </p>
       </header>
@@ -38,6 +38,8 @@ export default async function DiagnosticResultPage() {
       <section aria-label="Mapa de habilidades" className="diagnostic-result__map">
         <SkillRadar baseline={baseline.results} final={final?.results} />
       </section>
+
+      {comparison ? <SkillGrowth comparison={comparison} /> : null}
 
       <section className="diagnostic-result__detail">
         <h2>Habilidad por habilidad</h2>

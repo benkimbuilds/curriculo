@@ -34,7 +34,8 @@
   font-weight: 650;
   letter-spacing: -.01em;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  /* Una palabra larga crece hacia fuera del radar en vez de partirse. */
+  min-width: min-content;
   position: absolute;
   transform: translate(var(--skill-label-x), var(--skill-label-y));
   width: max-content;
@@ -260,3 +261,37 @@
   .diagnostic-progress__track > span,
   .diagnostic-option { transition: none; }
 }
+
+/* Mapa de habilidades en el inicio del estudiante y crecimiento tras el diagnóstico final. */
+
+.skill-map-card {
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 12px 32px rgb(15 48 40 / 5%);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px 18px;
+}
+.skill-map-card > h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; margin: 0; }
+.skill-map-card > .text-link { font-size: 13px; justify-self: center; }
+.skill-map-card__final {
+  align-items: center;
+  background: #f4f0f8;
+  border-radius: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+.skill-map-card__final p { color: #3e2754; flex: 1 1 200px; font-size: 13px; line-height: 1.5; margin: 0; }
+.skill-map-card__note { color: #5e5e5e; font-size: 13px; line-height: 1.5; margin: 0; text-align: center; }
+.skill-map-card__note strong { color: #111; font-weight: 650; }
+
+.skill-growth h2 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 14px; }
+.skill-growth ol { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); list-style: none; margin: 0; padding: 0; }
+.skill-growth li { background: #e7f3eb; border-radius: 16px; display: grid; gap: 2px; min-width: 0; padding: 16px 18px; }
+.skill-growth em { color: #1f5c33; font-size: 30px; font-style: normal; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
+.skill-growth strong { font-size: 14px; font-weight: 650; line-height: 1.35; margin-top: 4px; }
+.skill-growth span { color: #3d5a47; font-size: 13px; }

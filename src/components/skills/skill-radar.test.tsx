@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { compareSkillResults } from "@/modules/skills/scoring";
 import { skills } from "@/modules/skills/taxonomy";
 import type { SkillResults } from "@/modules/skills/types";
 
 import { radarLabelPlacement, radarPoint, radarRing, radarSector } from "./radar-geometry";
-import { formatSkillDelta, SkillBreakdown, SkillSummary } from "./skill-breakdown";
+import { formatSkillDelta, SkillBreakdown, SkillGrowth, SkillSummary } from "./skill-breakdown";
+import { SkillMapCard } from "./skill-map-card";
 import { SkillRadar } from "./skill-radar";
 
 function resultsWith(scores: Partial<Record<string, number>>): SkillResults {
@@ -102,5 +104,45 @@ describe("skill breakdown", () => {
     const summary = renderToStaticMarkup(<SkillSummary baseline={baseline} final={final} />);
     expect(summary).toContain("+34 desde el inicio");
     expect(summary).toContain("0 desde el inicio");
+  });
+});
+
+describe("skill growth", () => {
+  it("headlines the skills that grew the most, largest first", () => {
+    const html = renderToStaticMarkup(<SkillGrowth comparison={compareSkillResults(baseline, final)} />);
+    expect(html.match(/<li>/g)).toHaveLength(2);
+    expect(html.indexOf("JavaScript y lógica de programación")).toBeLessThan(html.indexOf("Terminal, Git y GitHub"));
+    expect(html).toContain("<em>+100</em>");
+    expect(html).toContain("De 40 a 90");
+    expect(html).not.toContain("HTML, CSS y accesibilidad");
+  });
+
+  it("stays out of the way when nothing grew", () => {
+    expect(renderToStaticMarkup(<SkillGrowth comparison={compareSkillResults(final, baseline)} />)).toBe("");
+    expect(renderToStaticMarkup(<SkillGrowth comparison={compareSkillResults(baseline, baseline)} />)).toBe("");
+  });
+});
+
+describe("skill map card", () => {
+  it("shows the starting point during the program", () => {
+    const html = renderToStaticMarkup(<SkillMapCard baseline={baseline} />);
+    expect(html).toContain("es tu punto de partida");
+    expect(html).toContain('href="/diagnostico/resultado"');
+    expect(html).not.toContain('href="/diagnostico"');
+    expect(html).not.toContain("skill-radar__series--before");
+  });
+
+  it("invites to the final diagnostic once the program is completed", () => {
+    const html = renderToStaticMarkup(<SkillMapCard baseline={baseline} finalOpen />);
+    expect(html).toContain("Terminaste el programa.");
+    expect(html).toContain('href="/diagnostico"');
+    expect(html).not.toContain("Al terminar el programa verás");
+  });
+
+  it("shows the growth after the final diagnostic", () => {
+    const html = renderToStaticMarkup(<SkillMapCard baseline={baseline} final={final} />);
+    expect(html).toContain("+34 desde tu");
+    expect(html).toContain("skill-radar__series--before");
+    expect(html).not.toContain("Terminaste el programa.");
   });
 });

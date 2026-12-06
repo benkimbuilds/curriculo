@@ -1,6 +1,6 @@
 import { getSkillLevel } from "@/modules/skills/scoring";
-import { listSkillsByCategory, skillCategoryLabels } from "@/modules/skills/taxonomy";
-import { skillCategories, type SkillResults } from "@/modules/skills/types";
+import { getSkill, listSkillsByCategory, skillCategoryLabels } from "@/modules/skills/taxonomy";
+import { skillCategories, type SkillComparison, type SkillResults } from "@/modules/skills/types";
 
 const weekList = new Intl.ListFormat("es-MX", { style: "long", type: "conjunction" });
 
@@ -43,6 +43,34 @@ export function SkillSummary({ baseline, final = null }: { baseline: SkillResult
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * The skills that grew the most between both diagnostics, largest first.
+ * Renders nothing when no skill grew, so it never headlines a flat result.
+ */
+export function SkillGrowth({ comparison, limit = 3 }: { comparison: SkillComparison; limit?: number }) {
+  const top = comparison.skills
+    .filter(({ delta }) => delta > 0)
+    .sort((left, right) => right.delta - left.delta)
+    .slice(0, limit);
+  if (top.length === 0) return null;
+  return (
+    <section aria-labelledby="skill-growth-title" className="skill-growth">
+      <h2 id="skill-growth-title">Donde más creciste</h2>
+      <ol>
+        {top.map((entry) => (
+          <li key={entry.skillId}>
+            <em>{formatSkillDelta(entry.delta)}</em>
+            <strong>{getSkill(entry.skillId).label}</strong>
+            <span>
+              De {entry.baseline} a {entry.final}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
