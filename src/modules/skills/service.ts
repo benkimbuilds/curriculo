@@ -5,7 +5,7 @@ import { skillDiagnostics } from "@/db/schema";
 import { recordAuditEvent } from "@/modules/audit/service";
 import { ApplicationError, ResourceNotFoundError } from "@/shared/errors";
 
-import type { DiagnosticPhase } from "./phases";
+import { resolveOpenPhase, type DiagnosticPhase } from "./phases";
 import { programDiagnostic } from "./program-diagnostic";
 import { compareSkillResults, parseDiagnosticAnswers, scoreDiagnostic } from "./scoring";
 import type { DiagnosticDefinition, SkillComparison, SkillResults } from "./types";
@@ -177,6 +177,23 @@ export async function completeDiagnostic(
     });
     return completed;
   });
+}
+
+/** The learner's completed diagnostics and the phase they may take now, if any. */
+export async function getDiagnosticState(
+  input: { userId: string; programCompleted: boolean },
+  database: Database = db,
+  definition: DiagnosticDefinition = programDiagnostic,
+): Promise<{ profile: SkillProfile; openPhase: DiagnosticPhase | null }> {
+  const profile = await getSkillProfile(input.userId, database, definition);
+  return {
+    profile,
+    openPhase: resolveOpenPhase({
+      baselineCompleted: profile.baseline !== null,
+      finalCompleted: profile.final !== null,
+      programCompleted: input.programCompleted,
+    }),
+  };
 }
 
 export async function getSkillProfile(

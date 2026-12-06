@@ -10,6 +10,7 @@ import { DiagnosticAnswerError, DiagnosticIncompleteError } from "./scoring";
 import {
   completeDiagnostic,
   findDiagnostic,
+  getDiagnosticState,
   getSkillProfile,
   hasCompletedDiagnostic,
   saveDiagnosticAnswers,
@@ -131,14 +132,21 @@ describe("skill diagnostic persistence", () => {
       details: { reason: "baseline-required" },
     });
 
+    expect((await getDiagnosticState({ userId: learner.id, programCompleted: true })).openPhase).toBe("baseline");
+
     await startDiagnostic({ userId: learner.id, phase: "baseline" });
+    // An attempt left in progress does not count as a baseline.
+    expect((await getDiagnosticState({ userId: learner.id, programCompleted: false })).openPhase).toBe("baseline");
     await completeDiagnostic({ userId: learner.id, phase: "baseline", answers: fromZero });
     const afterBaseline = await getSkillProfile(learner.id);
     expect(afterBaseline.baseline?.results.overall).toBe(0);
     expect(afterBaseline).toMatchObject({ final: null, comparison: null });
+    expect((await getDiagnosticState({ userId: learner.id, programCompleted: false })).openPhase).toBeNull();
+    expect((await getDiagnosticState({ userId: learner.id, programCompleted: true })).openPhase).toBe("final");
 
     await startDiagnostic({ userId: learner.id, phase: "final" });
     await completeDiagnostic({ userId: learner.id, phase: "final", answers: everyBest });
+    expect((await getDiagnosticState({ userId: learner.id, programCompleted: true })).openPhase).toBeNull();
     const profile = await getSkillProfile(learner.id);
     expect(profile.final?.results.overall).toBe(100);
     expect(profile.comparison).toMatchObject({ technical: 100, soft: 100, overall: 100 });
