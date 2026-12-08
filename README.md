@@ -26,6 +26,9 @@ final month.
   adaptations, English originals or adapted audit editions, and per-file provenance.
 - Student progress, immutable project attempts, cohort management, role-based
   administration, intervention views, and audit events.
+- A skill diagnostic taken at onboarding and again when the program is
+  completed, drawn as a radar of eight technical and four soft skills that
+  shows each learner's growth (see [Skill diagnostic](#skill-diagnostic)).
 - A verified-user project gallery and structured peer feedback model. Social
   features remain disabled until the all-ages safeguarding policy is approved.
 - A deterministic Week 1 deployment evaluator with SSRF protection and
@@ -102,7 +105,7 @@ There is no separate Redis or message-broker dependency. Queue claims use
 
 - `src/app` contains routes, pages, server actions, and health endpoints.
 - `src/modules` contains domain logic for authentication, authorization,
-  curriculum, cohorts, projects, evaluation, community, staff, and mail.
+  curriculum, cohorts, projects, evaluation, skills, community, staff, and mail.
 - `src/worker` contains the long-running mail and evaluation loop.
 - `src/db/schema.ts` is the Drizzle schema; `drizzle/` contains committed SQL
   migrations.
@@ -113,6 +116,36 @@ There is no separate Redis or message-broker dependency. Queue claims use
 - `src/generated/odin-manifest.ts` and `content/odin/coverage.json` are generated
   together and checked by CI.
 - `tests/e2e` contains the browser-level registration and learning flow.
+
+### Skill diagnostic
+
+Learners answer the same diagnostic twice: at onboarding (`baseline`) and once
+their enrollment is completed (`final`). Each attempt is scored into a 0-100
+value for twelve skills, and the two results are drawn on the same radar.
+
+- `src/modules/skills/taxonomy.ts` defines the skills and the weeks that
+  develop each one. Their order is the order around the radar.
+- `src/modules/skills/program-diagnostic.ts` is the question bank. Every
+  technical skill has a self-reported experience question that opens two
+  knowledge checks; every soft skill has a situational judgment and a habit.
+  Each knowledge and situational question names the lessons that teach it, and
+  a test fails if one of them stops existing.
+- `src/modules/skills/scoring.ts` validates answers and computes the scores.
+  The browser receives the questions without credits, so the answer key stays
+  on the server.
+- `src/modules/skills/service.ts` stores one attempt per person, diagnostic and
+  phase in `skill_diagnostics`. Results are frozen at completion.
+- `/diagnostico` is the questionnaire and `/diagnostico/resultado` the skill
+  map. `loadStudentContext` sends learners without a completed baseline to the
+  questionnaire; team accounts are never sent there. Staff see a learner's map
+  on the mentee and cohort learner pages, behind the authorization of those
+  pages.
+
+Bump `version` in `program-diagnostic.ts` whenever a prompt, option, credit or
+weight changes. Attempts in progress restart with the new questions; completed
+attempts keep the score they were given. A diagnostic definition carries a
+`scope` (`program` or `week`), so a per-week diagnostic is a new definition with
+its own `id` that reuses the same scoring, storage and radar.
 
 ## Production deployment
 

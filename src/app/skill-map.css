@@ -1,0 +1,310 @@
+/* Mapa de habilidades: radar, resumen y desglose del diagnóstico. */
+
+.skill-radar {
+  container-type: inline-size;
+  margin: 0;
+  min-width: 0;
+}
+.skill-radar__chart {
+  aspect-ratio: 4 / 3;
+  margin-inline: auto;
+  max-width: 560px;
+  position: relative;
+}
+.skill-radar__chart > svg {
+  display: block;
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+.skill-radar__soft-sector { fill: rgb(124 212 130 / 16%); }
+.skill-radar__ring { fill: none; stroke: #e2e2e2; vector-effect: non-scaling-stroke; }
+.skill-radar__ring:last-of-type { stroke: #c9c9c9; }
+.skill-radar__spoke { stroke: #ececec; vector-effect: non-scaling-stroke; }
+.skill-radar__series polygon { stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.skill-radar__series--current polygon { fill: rgb(88 56 119 / 24%); stroke: #583877; stroke-width: 2; }
+.skill-radar__series--current circle { fill: #583877; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.skill-radar__series--before polygon { fill: rgb(0 0 0 / 4%); stroke: #7a7a7a; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.skill-radar__series--before circle { fill: #7a7a7a; }
+
+.skill-radar__label {
+  font-size: clamp(10px, 2.9cqi, 12.5px);
+  font-weight: 650;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+  /* Una palabra larga crece hacia fuera del radar en vez de partirse. */
+  min-width: min-content;
+  position: absolute;
+  transform: translate(var(--skill-label-x), var(--skill-label-y));
+  width: max-content;
+}
+.skill-radar__label--technical { color: #3e2754; }
+.skill-radar__label--soft { color: #1f5c33; }
+.skill-radar__label--start { --skill-label-x: 0; text-align: left; }
+.skill-radar__label--center { --skill-label-x: -50%; text-align: center; }
+.skill-radar__label--end { --skill-label-x: -100%; text-align: right; }
+.skill-radar__label--top { --skill-label-y: 0; }
+.skill-radar__label--middle { --skill-label-y: -50%; }
+.skill-radar__label--bottom { --skill-label-y: -100%; }
+
+.skill-radar__legend {
+  align-items: center;
+  color: #5e5e5e;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px 16px;
+  justify-content: center;
+  margin-top: 14px;
+}
+.skill-radar__key { align-items: center; display: inline-flex; gap: 6px; }
+.skill-radar__key::before { border-radius: 999px; content: ""; height: 9px; width: 9px; }
+.skill-radar__key--technical::before { background: #3e2754; }
+.skill-radar__key--soft::before { background: #7cd482; }
+.skill-radar__key--current::before { background: rgb(88 56 119 / 24%); border: 2px solid #583877; border-radius: 3px; height: 11px; width: 16px; }
+.skill-radar__key--before::before { background: rgb(0 0 0 / 4%); border: 1.5px dashed #7a7a7a; border-radius: 3px; height: 11px; width: 16px; }
+.skill-radar__scale { color: #8a8a8a; }
+
+.skill-summary {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.skill-summary__tile { background: #f6f6f6; border-radius: 16px; min-width: 0; padding: 14px 16px; }
+.skill-summary__tile--overall { background: #f4f0f8; }
+.skill-summary dt { color: #5e5e5e; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.skill-summary dd { align-items: baseline; display: flex; flex-wrap: wrap; gap: 0 4px; margin: 6px 0 0; }
+.skill-summary dd strong { font-size: 30px; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
+.skill-summary dd span { color: #8a8a8a; font-size: 12px; }
+.skill-summary dd em { color: #5e5e5e; flex-basis: 100%; font-size: 12px; font-style: normal; margin-top: 6px; }
+.skill-summary dd em.is-growth { color: #1f5c33; font-weight: 600; }
+
+.skill-breakdown { display: grid; gap: 28px; }
+.skill-breakdown__group h3 { font-size: 15px; letter-spacing: -.01em; margin: 0 0 4px; }
+.skill-breakdown__group ul { list-style: none; margin: 0; padding: 0; }
+.skill-row { border-top: 1px solid var(--line); padding: 14px 0; }
+.skill-row__head { align-items: center; display: flex; gap: 10px; justify-content: space-between; }
+.skill-row__head strong { font-size: 14px; font-weight: 650; min-width: 0; }
+.skill-row__description { color: #5e5e5e; font-size: 13px; line-height: 1.5; margin: 4px 0 0; }
+.skill-row__meter { align-items: center; display: flex; gap: 12px; margin-top: 10px; }
+.skill-row__track { background: #ececec; border-radius: 999px; flex: 1; height: 8px; position: relative; }
+.skill-row__track > span { background: #583877; border-radius: 999px; display: block; height: 100%; }
+.skill-breakdown__group--soft .skill-row__track > span { background: #3f9a55; }
+/* Marca dónde empezó la persona cuando se compara con el diagnóstico final. */
+.skill-row__track > i { background: #111; border-radius: 1px; height: 14px; position: absolute; top: -3px; transform: translateX(-1px); width: 2px; }
+.skill-row__score { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 650; min-width: 50px; text-align: right; white-space: nowrap; }
+.skill-row__score small { color: #8a8a8a; font-size: 11px; font-weight: 500; }
+.skill-row__delta { color: #5e5e5e; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 650; min-width: 30px; text-align: right; }
+.skill-row__delta.is-growth { color: #1f5c33; }
+.skill-row__weeks { color: #8a8a8a; display: block; font-size: 12px; margin-top: 8px; }
+.skill-breakdown--dense { gap: 18px; }
+.skill-breakdown--dense .skill-row { padding: 10px 0; }
+.skill-breakdown--dense .skill-row__meter { margin-top: 6px; }
+
+.skill-level { border-radius: 999px; flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 4px 10px; white-space: nowrap; }
+.skill-level--starting { background: #ececec; color: #2e2e2e; }
+.skill-level--developing { background: #f7f0de; color: #5c4718; }
+.skill-level--capable { background: #f4f0f8; color: #3e2754; }
+.skill-level--strong { background: #e7f3eb; color: #1f4f33; }
+
+@media (max-width: 560px) {
+  .skill-summary { gap: 8px; }
+  .skill-summary__tile { padding: 12px; }
+  .skill-summary dd strong { font-size: 24px; }
+}
+
+/* Onboarding del diagnóstico: shell enfocado, cuestionario y resultado. */
+
+.diagnostic-shell { background: #fafafa; display: flex; flex-direction: column; min-height: 100dvh; }
+.diagnostic-shell__header {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 18px clamp(18px, 4vw, 40px);
+}
+.diagnostic-shell__main {
+  flex: 1;
+  margin: 0 auto;
+  max-width: 760px;
+  padding: clamp(12px, 3vw, 32px) clamp(18px, 4vw, 32px) 96px;
+  width: 100%;
+}
+
+.diagnostic-intro h1,
+.diagnostic-step h1,
+.diagnostic-result h1 {
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+  margin: 0;
+  text-wrap: balance;
+}
+.diagnostic-intro h1:focus,
+.diagnostic-step h1:focus { outline: none; }
+.diagnostic-intro { padding-top: clamp(12px, 5vw, 48px); }
+.diagnostic-intro .lede { margin: 18px 0 0; max-width: 62ch; }
+.diagnostic-facts { display: grid; gap: 12px; list-style: none; margin: 32px 0 36px; padding: 0; }
+.diagnostic-facts li {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: #5e5e5e;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 16px 18px;
+}
+.diagnostic-facts strong { color: #111; display: block; font-size: 15px; font-weight: 650; }
+
+.diagnostic-progress { align-items: center; color: #5e5e5e; display: flex; font-size: 13px; font-weight: 600; gap: 14px; margin-bottom: 28px; }
+.diagnostic-progress > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.diagnostic-progress__track { background: #e6e6e6; border-radius: 999px; flex: 1; height: 6px; overflow: hidden; }
+.diagnostic-progress__track > span { background: #583877; border-radius: inherit; display: block; height: 100%; transition: width .25s ease; }
+
+.diagnostic-step__header { margin-bottom: 28px; }
+.diagnostic-step__header > p:not(.eyebrow) { color: #5e5e5e; font-size: 15px; line-height: 1.6; margin: 12px 0 0; max-width: 62ch; }
+
+.diagnostic-question {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin: 0 0 16px;
+  min-width: 0;
+  padding: 22px clamp(16px, 3vw, 24px) clamp(16px, 3vw, 24px);
+}
+/* float + width hacen que la leyenda quede dentro de la tarjeta y no sobre su borde. */
+.diagnostic-question legend {
+  float: left;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  line-height: 1.45;
+  margin: 0 0 16px;
+  padding: 0;
+  width: 100%;
+}
+.diagnostic-question pre {
+  background: #17131c;
+  border-radius: 12px;
+  clear: both;
+  color: #f2eef6;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0 0 16px;
+  overflow-x: auto;
+  padding: 14px 16px;
+}
+.diagnostic-question legend code,
+.diagnostic-option code {
+  background: #f1f1f1;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: .88em;
+  overflow-wrap: anywhere;
+  padding: 2px 5px;
+}
+.diagnostic-options { clear: both; display: grid; gap: 8px; }
+.diagnostic-option {
+  align-items: flex-start;
+  border: 1px solid #dcdcdc;
+  border-radius: 12px;
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  gap: 12px;
+  line-height: 1.5;
+  min-height: 48px;
+  padding: 12px 14px;
+  transition: background .12s ease, border-color .12s ease;
+}
+.diagnostic-option:hover { border-color: #583877; }
+/* Los estilos globales de input fijan una altura mínima pensada para campos de texto. */
+.diagnostic-option input[type="radio"] {
+  accent-color: #583877;
+  color-scheme: light;
+  flex: 0 0 auto;
+  height: 18px;
+  margin: 1.5px 0 0;
+  min-height: 0;
+  padding: 0;
+  width: 18px;
+}
+.diagnostic-option > span { min-width: 0; }
+.diagnostic-option:has(input:checked) { background: #f4f0f8; border-color: #583877; box-shadow: inset 0 0 0 1px #583877; }
+.diagnostic-option:has(input:focus-visible) { outline: 2px solid #583877; outline-offset: 2px; }
+.diagnostic-option--unsure { border-style: dashed; color: #5e5e5e; }
+
+.diagnostic-step > .form-error { font-size: 14px; margin-top: 16px; }
+.diagnostic-actions { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-top: 28px; }
+.diagnostic-actions__hint { color: #5e5e5e; flex: 1; font-size: 13px; margin: 0; text-align: right; }
+
+.diagnostic-result { display: grid; gap: 28px; padding-top: clamp(8px, 3vw, 28px); }
+.diagnostic-result .lede { margin: 16px 0 0; max-width: 62ch; }
+.diagnostic-result__map,
+.diagnostic-result__detail { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: clamp(18px, 4vw, 32px); }
+.diagnostic-result__map { padding-inline: clamp(8px, 3vw, 32px); }
+.diagnostic-result__detail h2 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 20px; }
+.diagnostic-result__actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+.diagnostic-result__actions p { color: #5e5e5e; flex-basis: 100%; font-size: 13px; margin: 4px 0 0; }
+
+@media (max-width: 560px) {
+  .diagnostic-actions { flex-wrap: wrap; }
+  .diagnostic-actions__hint { flex-basis: 100%; order: -1; text-align: left; }
+  .diagnostic-actions .button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diagnostic-progress__track > span,
+  .diagnostic-option { transition: none; }
+}
+
+/* Mapa de habilidades en el inicio del estudiante y crecimiento tras el diagnóstico final. */
+
+.skill-map-card {
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 12px 32px rgb(15 48 40 / 5%);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px 18px;
+}
+.skill-map-card > h2 { font-size: 20px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; margin: 0; }
+.skill-map-card > .text-link { font-size: 13px; justify-self: center; }
+.skill-map-card__final {
+  align-items: center;
+  background: #f4f0f8;
+  border-radius: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+.skill-map-card__final p { color: #3e2754; flex: 1 1 200px; font-size: 13px; line-height: 1.5; margin: 0; }
+.skill-map-card__note { color: #5e5e5e; font-size: 13px; line-height: 1.5; margin: 0; text-align: center; }
+.skill-map-card__note strong { color: #111; font-weight: 650; }
+
+.skill-growth h2 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 14px; }
+.skill-growth ol { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); list-style: none; margin: 0; padding: 0; }
+.skill-growth li { background: #e7f3eb; border-radius: 16px; display: grid; gap: 2px; min-width: 0; padding: 16px 18px; }
+.skill-growth em { color: #1f5c33; font-size: 30px; font-style: normal; font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
+.skill-growth strong { font-size: 14px; font-weight: 650; line-height: 1.35; margin-top: 4px; }
+.skill-growth span { color: #3d5a47; font-size: 13px; }
+
+/* Mapa de habilidades de una persona en las vistas del equipo. */
+
+.learner-skill-profile { container-type: inline-size; display: grid; gap: 20px; min-width: 0; }
+.learner-skill-profile__body { display: grid; gap: 20px; min-width: 0; }
+.learner-skill-profile__dates,
+.learner-skill-profile__empty,
+.learner-skill-profile__note { color: #5e5e5e; font-size: 13px; line-height: 1.5; margin: 0; }
+.learner-skill-profile__note { border-top: 1px solid var(--line); padding-top: 14px; }
+
+@container (min-width: 760px) {
+  .learner-skill-profile__body { align-items: start; gap: 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

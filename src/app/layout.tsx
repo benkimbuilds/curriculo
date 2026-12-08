@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { Providers } from "@/app/providers";
 import "./globals.css";
 import "./aibuilders-theme.css";
+import "./skill-map.css";
 
 const manrope = localFont({
   src: "./fonts/Manrope-Variable.woff2",

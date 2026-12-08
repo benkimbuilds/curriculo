@@ -21,6 +21,8 @@ import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { listCurriculumWeeks, type CurriculumDocument } from "@/modules/curriculum";
 import { findActiveEnrollment, hasLearningEnrollment, listCompletedWeekNumbers } from "@/modules/enrollment/queries";
 import { provisionVerifiedLearner } from "@/modules/enrollment/service";
+import { startsWithDiagnostic } from "@/modules/skills/phases";
+import { hasCompletedDiagnostic } from "@/modules/skills/service";
 
 export { hasLearningEnrollment, listCompletedWeekNumbers };
 
@@ -41,7 +43,11 @@ export interface StudentContext {
 
 export async function loadStudentContext(
   returnTo: string,
-  options: { includeLibrary?: boolean } = {},
+  options: {
+    includeLibrary?: boolean;
+    /** Only for the diagnostic's own pages, which would otherwise redirect to themselves. */
+    skipDiagnosticGate?: boolean;
+  } = {},
 ): Promise<StudentContext> {
   const currentSession = await getCurrentSession();
   if (!currentSession) redirect(`/iniciar-sesion?next=${encodeURIComponent(returnTo)}`);
@@ -79,6 +85,15 @@ export async function loadStudentContext(
     enrollmentWithVersion = await loadEnrollmentById(provisioned.enrollmentId);
   }
   if (!enrollmentWithVersion) throw new Error("No se pudo preparar tu inscripción.");
+  // Onboarding: a learner reaches the program after telling us where they start.
+  // Checked after provisioning, so it also covers the first visit of a new account.
+  if (
+    !options.skipDiagnosticGate &&
+    startsWithDiagnostic(authorization.organizationRoles) &&
+    !(await hasCompletedDiagnostic(currentSession.user.id, "baseline"))
+  ) {
+    redirect("/diagnostico");
+  }
   const { enrollment, contentVersion } = enrollmentWithVersion;
   const weeks = listCurriculumWeeks({ includeLibrary: options.includeLibrary ?? false }).filter(
     (week) => week.contentVersion === contentVersion,

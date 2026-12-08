@@ -4,19 +4,36 @@ import { Lock, Mail } from "lucide-react";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { CountPill } from "@/components/count-pill";
+import { SkillMapCard } from "@/components/skills/skill-map-card";
 import { ArrowRight, Check, Clock, GitBranch } from "@/components/icons";
 import { Avatar, ProgressBar } from "@/components/ui";
 import { formatInvestedTime, getStudentActivitySummary } from "@/app/(app)/programa/student-activity";
 import { getStudentProgressSummary, isLessonComplete, isProjectComplete, loadStudentContext } from "@/app/(app)/programa/student-data";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { listDirectMentors } from "@/modules/mentoring/service";
+import { getDiagnosticState } from "@/modules/skills/service";
 
 export default async function DashboardPage() {
   const [context, organizationId] = await Promise.all([
     loadStudentContext("/dashboard"),
     resolveDefaultOrganizationId(),
   ]);
-  const directMentors = await listDirectMentors(organizationId, context.user.id);
+  const [directMentors, diagnostic] = await Promise.all([
+    listDirectMentors(organizationId, context.user.id),
+    getDiagnosticState({ userId: context.user.id, programCompleted: context.enrollment.status === "completed" }),
+  ]);
+  const { baseline: skillBaseline, final: skillFinal } = diagnostic.profile;
+  // Team accounts with learning access may not have taken the diagnostic.
+  const skillMap = skillBaseline ? (
+    <SkillMapCard
+      baseline={skillBaseline.results}
+      final={skillFinal?.results}
+      finalOpen={diagnostic.openPhase === "final"}
+    />
+  ) : null;
+  // During the program the map is a reference below the day-to-day cards; once
+  // the program is completed it is the news, so it leads the column.
+  const skillMapLeads = Boolean(skillFinal) || diagnostic.openPhase === "final";
   const summary = getStudentProgressSummary(context);
   const activity = getStudentActivitySummary(context, { weeks: 20 });
   const currentWeek = summary.currentWeek ?? context.weeks[0];
@@ -144,6 +161,7 @@ export default async function DashboardPage() {
           </div>
 
           <aside className="dashboard-home__progress">
+            {skillMapLeads ? skillMap : null}
             <ActivityHeatmap activity={activity} compact />
 
             <aside className={`dashboard-project-strip${canSubmitWeeklyProject ? "" : " is-locked"}`}>
@@ -193,6 +211,8 @@ export default async function DashboardPage() {
                 </small>
               </article>
             </div>
+
+            {skillMapLeads ? null : skillMap}
 
             {directMentors.length ? (
               <section className="panel dashboard-mentor-card">
