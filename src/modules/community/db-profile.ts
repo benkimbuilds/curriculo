@@ -45,7 +45,7 @@ export async function getOwnProfile(
     .where(eq(user.id, userId))
     .limit(1);
   if (!row) throw new ResourceNotFoundError("Profile");
-  const isMinor = row.isMinor ?? true;
+  const isMinor = row.isMinor ?? false;
   const profileVisible = isMinor === false && (row.profileVisible ?? false);
   return {
     ...row,

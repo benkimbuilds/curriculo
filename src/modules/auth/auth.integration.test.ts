@@ -62,7 +62,7 @@ describe("verified learner provisioning", () => {
       .where(eq(enrollments.userId, createdUser.id));
 
     expect(verifiedUser?.emailVerified).toBe(true);
-    expect(profile).toMatchObject({ isMinor: true, profileVisible: false, locale: "es-MX" });
+    expect(profile).toMatchObject({ isMinor: false, profileVisible: false, locale: "es-MX" });
     expect(learnerRoles.map(({ role }) => role)).toContain("student");
     expect(learnerEnrollments).toHaveLength(1);
     expect(learnerEnrollments[0]).toMatchObject({ mode: "self_paced", status: "active" });

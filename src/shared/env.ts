@@ -35,7 +35,6 @@ const environmentSchema = z
       .string()
       .min(32)
       .default("local-partner-grant-secret-change-before-deploy-32"),
-    PARTNER_FRAME_SRC_ORIGINS: z.string().default(""),
     PARTNER_GRANT_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(300),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])

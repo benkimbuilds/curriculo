@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 
 import { db, type Database } from "@/db";
 import {
@@ -9,6 +9,7 @@ import {
   partnerMembers,
   partners,
 } from "@/db/schema";
+import { normalizeOrigin } from "./origins";
 import type { PartnerEmbedMode, PartnerMemberRole, PartnerRecord, PartnerStatus } from "./types";
 
 export async function insertPartner(
@@ -118,6 +119,25 @@ export async function listApprovedLaunchPartners(
   database: Database = db,
 ): Promise<PartnerRecord[]> {
   return listPartnersByStatus(organizationId, ["approved"], database);
+}
+
+/** Unique HTTPS origins from approved or sandbox-enabled partners (for CSP frame-src). */
+export async function listPartnerFrameOrigins(database: Database = db): Promise<string[]> {
+  const rows = await database
+    .select({
+      allowedOrigins: partners.allowedOrigins,
+    })
+    .from(partners)
+    .where(or(eq(partners.status, "approved"), eq(partners.sandboxEnabled, true)));
+
+  const origins = new Set<string>();
+  for (const row of rows) {
+    for (const value of row.allowedOrigins ?? []) {
+      const origin = normalizeOrigin(value);
+      if (origin) origins.add(origin);
+    }
+  }
+  return [...origins].sort();
 }
 
 export async function isPartnerMember(

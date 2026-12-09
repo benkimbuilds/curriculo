@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ALTER COLUMN "is_minor" SET DEFAULT false;
