@@ -373,7 +373,8 @@ async function loadIsMinor(userId: string, database: Database): Promise<boolean>
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .limit(1);
-  return profile?.isMinor !== false;
+  // Edad la supervisa Iquiti: solo bloqueamos PII si el perfil está marcado explícitamente como menor.
+  return profile?.isMinor === true;
 }
 
 export async function issuePartnerGrant(input: {

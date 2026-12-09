@@ -63,7 +63,7 @@ export async function provisionVerifiedLearner(
 
     await transaction
       .insert(profiles)
-      .values({ userId, isMinor: true, profileVisible: false, locale: "es-MX" })
+      .values({ userId, isMinor: false, profileVisible: false, locale: "es-MX" })
       .onConflictDoNothing({ target: profiles.userId });
 
     await transaction

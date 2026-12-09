@@ -153,7 +153,7 @@ export async function AppShell({ children, userName }: { children: ReactNode; us
           .from(profiles)
           .where(eq(profiles.userId, currentSession.user.id))
           .limit(1)
-          .then((rows) => rows[0]?.isMinor !== false),
+          .then((rows) => rows[0]?.isMinor === true),
       ])
     : [[], true];
 

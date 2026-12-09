@@ -10,7 +10,7 @@ Modalidad para partners autorizados: iframes (agentes, oportunidades, formulario
 - Sin consentimiento → el partner es usable **sin** contexto.
 - Auth al tercero: **Context Grant Token (JWT corto) + `postMessage`**; las cookies de sesión de Iquiti nunca salen al iframe.
 - Template de agente = **solo UI** en Iquiti; runtime/infra del partner.
-- Menores (`profile.isMinor`): pueden abrir el partner **sin** contexto; **no** pueden otorgar scopes de PII hasta `isMinor === false`.
+- Edad: por defecto perfiles son **mayores** (Iquiti supervisa). Solo si `isMinor === true` se bloquean scopes de PII; el partner sigue usable sin contexto.
 
 ## Arquitectura
 
@@ -63,7 +63,7 @@ Grants legacy (`profile.*` / `learning.*`) se mapean al grupo correspondiente.
 
 ## Seguridad operativa
 
-- CSP `frame-src` desde `PARTNER_FRAME_SRC_ORIGINS` + validación de `iframeUrl` contra `allowedOrigins` del partner.
+- CSP `frame-src` desde `partners.allowed_origins` en DB (proxy) + validación de `iframeUrl` contra esos orígenes.
 - Iframe learner: `sandbox` con scripts/forms/popups/same-origin; sin `allow-top-navigation`.
 - Kill-switch: `status = revoked` oculta launcher e invalida grants activos.
 - Cookies de sesión: Context API **solo** Bearer grant; create-grant usa sesión Iquiti.
@@ -74,7 +74,6 @@ Grants legacy (`profile.*` / `learning.*`) se mapean al grupo correspondiente.
 | --- | :---: | :---: | --- |
 | `PARTNERS_ENABLED` | Sí | Sí | Feature env; también requiere `feature_flags.partners_enabled` |
 | `PARTNER_GRANT_SECRET` | Sí | Si partners on | ≥32 chars únicos en producción |
-| `PARTNER_FRAME_SRC_ORIGINS` | Sí | No | Orígenes HTTPS allowlisted (espacio/coma) |
 | `PARTNER_GRANT_TTL_SECONDS` | Opcional | Opcional | Default `300` |
 
 ## Rutas de producto

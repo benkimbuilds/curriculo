@@ -195,7 +195,7 @@ export const profiles = pgTable("profiles", {
   instagramHandle: varchar("instagram_handle", { length: 80 }),
   showSocialLinks: boolean("show_social_links").default(false).notNull(),
   locale: varchar("locale", { length: 10 }).default("es-MX").notNull(),
-  isMinor: boolean("is_minor").default(true).notNull(),
+  isMinor: boolean("is_minor").default(false).notNull(),
   profileVisible: boolean("profile_visible").default(false).notNull(),
   ...timestamps,
 });
