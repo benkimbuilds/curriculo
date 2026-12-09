@@ -18,6 +18,7 @@ import {
 } from "./origins";
 import {
   findActiveGrantByJti,
+  deleteConsentPreferences,
   findConsentPreferences,
   findPartnerById,
   findPartnerBySlug,
@@ -29,6 +30,7 @@ import {
   listPartnersForMember,
   markGrantConsumed,
   revokeGrantsForPartner,
+  revokeGrantsForPartnerUser,
   updatePartner,
   upsertConsentPreferences,
   upsertPartnerMember,
@@ -541,6 +543,39 @@ export async function getConsentPreferencesForUser(
   database: Database = db,
 ) {
   return findConsentPreferences(partnerId, userId, database);
+}
+
+export async function revokeConsentForUser(input: {
+  partnerId: string;
+  userId: string;
+  organizationId: string;
+  database?: Database;
+}): Promise<{ revokedGrants: number; clearedPreferences: boolean }> {
+  const database = input.database ?? db;
+  const partner = await findPartnerById(input.partnerId, database);
+  if (!partner) throw new ResourceNotFoundError("Partner");
+
+  const clearedPreferences = await deleteConsentPreferences(
+    input.partnerId,
+    input.userId,
+    database,
+  );
+  const revokedGrants = await revokeGrantsForPartnerUser(
+    input.partnerId,
+    input.userId,
+    database,
+  );
+
+  await recordAuditEvent(database, {
+    eventType: "partner.consent.revoked",
+    subjectType: "partner",
+    subjectId: input.partnerId,
+    actorUserId: input.userId,
+    organizationId: input.organizationId,
+    metadata: { revokedGrants, clearedPreferences },
+  });
+
+  return { revokedGrants, clearedPreferences };
 }
 
 export { findPartnerById, isPartnerMember };

@@ -10,6 +10,7 @@ export {
   listDeveloperPartners,
   listLaunchablePartners,
   listReviewQueue,
+  revokeConsentForUser,
   revokePartner,
   submitPartnerForReview,
   updatePartnerForDeveloper,

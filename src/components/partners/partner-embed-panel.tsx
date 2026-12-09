@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Settings, ShieldCheck, ShieldOff } from "lucide-react";
 
 import type { PartnerEmbedMode } from "@/modules/partners/types";
 
@@ -14,10 +14,12 @@ type PartnerEmbedPanelProps = {
   embedUrl: string;
   targetOrigin: string;
   grantJwt: string;
+  partnerId?: string;
   sandboxPreview?: boolean;
   /** Docked above the FAB like IFIT assistant; default is the large overlay sheet. */
   placement?: "overlay" | "docked";
   onClose: () => void;
+  onPermissionsRevoked?: () => void;
 };
 
 export function PartnerEmbedPanel({
@@ -26,12 +28,18 @@ export function PartnerEmbedPanel({
   embedUrl,
   targetOrigin,
   grantJwt,
+  partnerId,
   sandboxPreview = false,
   placement = "overlay",
   onClose,
+  onPermissionsRevoked,
 }: PartnerEmbedPanelProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const frame = iframeRef.current;
@@ -58,10 +66,53 @@ export function PartnerEmbedPanel({
   }, [grantJwt, targetOrigin]);
 
   useEffect(() => {
-    if (!reportNotice) return;
-    const timer = window.setTimeout(() => setReportNotice(null), 4000);
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
-  }, [reportNotice]);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function onPointerDown(event: MouseEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  async function revokePermissions() {
+    if (!partnerId) return;
+    setBusy(true);
+    setMenuOpen(false);
+    try {
+      const response = await fetch(
+        `/api/partners/preferences?partnerId=${encodeURIComponent(partnerId)}`,
+        { method: "DELETE" },
+      );
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "No pudimos revocar los permisos");
+      }
+      onPermissionsRevoked?.();
+      onClose();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "No pudimos revocar los permisos");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const rootClass =
     placement === "docked"
@@ -71,27 +122,63 @@ export function PartnerEmbedPanel({
   return (
     <div className={rootClass} role="dialog" aria-modal={placement === "docked" ? undefined : true} aria-label={title}>
       <div className="partner-embed__chrome partner-embed__chrome--quiet">
-        <button
-          className="partner-embed__quiet-link partner-embed__report"
-          onClick={() => setReportNotice("Gracias. Revisaremos este contenido.")}
-          type="button"
-        >
-          <ShieldCheck aria-hidden="true" size={13} strokeWidth={2.2} />
-          Reportar
-        </button>
+        <div className="partner-embed__menu" ref={menuRef}>
+          <button
+            aria-controls={menuId}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            aria-label="Opciones de la integración"
+            className="partner-embed__gear"
+            disabled={busy}
+            onClick={() => setMenuOpen((open) => !open)}
+            type="button"
+          >
+            <Settings aria-hidden="true" size={16} strokeWidth={2.1} />
+          </button>
+          {menuOpen ? (
+            <div className="partner-embed__menu-panel" id={menuId} role="menu">
+              <button
+                className="partner-embed__menu-item"
+                disabled={busy}
+                onClick={() => {
+                  setMenuOpen(false);
+                  setNotice("Gracias. Revisaremos este contenido.");
+                }}
+                role="menuitem"
+                type="button"
+              >
+                <ShieldCheck aria-hidden="true" size={14} strokeWidth={2.1} />
+                Reportar
+              </button>
+              {partnerId ? (
+                <button
+                  className="partner-embed__menu-item partner-embed__menu-item--danger"
+                  disabled={busy}
+                  onClick={() => void revokePermissions()}
+                  role="menuitem"
+                  type="button"
+                >
+                  <ShieldOff aria-hidden="true" size={14} strokeWidth={2.1} />
+                  {busy ? "Revocando…" : "Revocar permisos"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         {sandboxPreview ? <span className="partner-embed__badge">Sandbox</span> : null}
         <button
           aria-label="Cerrar"
           className="partner-embed__quiet-close"
+          disabled={busy}
           onClick={onClose}
           type="button"
         >
           Cerrar
         </button>
       </div>
-      {reportNotice ? (
+      {notice ? (
         <p className="partner-embed__notice" role="status">
-          {reportNotice}
+          {notice}
         </p>
       ) : null}
       {embedMode === "agent_template" ? (

@@ -44,16 +44,36 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
       setSession({ partner, grant: payload });
     } catch (error) {
       setConsentError(error instanceof Error ? error.message : "No pudimos abrir el partner");
+      // Keep consent open when reuse/grant fails after preferences existed.
+      setPendingPartner((current) => current ?? partner);
     } finally {
       setBusy(false);
     }
   }
 
-  function selectPartner(partner: PartnerLaunchItem) {
+  async function openPartner(partner: PartnerLaunchItem) {
     setSession(null);
     setConsentError(null);
-    setPendingPartner(partner);
     setOpenList(false);
+    setBusy(true);
+    try {
+      const response = await fetch(
+        `/api/partners/preferences?partnerId=${encodeURIComponent(partner.id)}`,
+      );
+      if (response.ok) {
+        const payload = (await response.json()) as { scopes: string[] | null };
+        if (payload.scopes !== null) {
+          // issueGrant owns busy for the grant request.
+          await issueGrant(partner, payload.scopes as PartnerScope[]);
+          return;
+        }
+      }
+      setPendingPartner(partner);
+      setBusy(false);
+    } catch {
+      setPendingPartner(partner);
+      setBusy(false);
+    }
   }
 
   function closeAll() {
@@ -69,14 +89,14 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
       return;
     }
     if (partners.length === 1 && partners[0]) {
-      selectPartner(partners[0]);
+      void openPartner(partners[0]);
       return;
     }
     setOpenList(true);
   }
 
   const defaultPartner = partners[0];
-  const expanded = Boolean(openList || pendingPartner || session);
+  const expanded = Boolean(openList || pendingPartner || session || busy);
 
   return (
     <div className="partner-launcher">
@@ -86,7 +106,7 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
           <ul>
             {partners.map((partner) => (
               <li key={partner.id}>
-                <button onClick={() => selectPartner(partner)} type="button">
+                <button disabled={busy} onClick={() => void openPartner(partner)} type="button">
                   {partner.iconUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img alt="" height={28} src={partner.iconUrl} width={28} />
@@ -127,10 +147,12 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
           embedMode={session.partner.embedMode}
           embedUrl={session.grant.embedUrl}
           grantJwt={session.grant.grantJwt}
+          partnerId={session.partner.id}
           placement="docked"
           targetOrigin={session.grant.targetOrigin}
           title={session.partner.name}
           onClose={() => setSession(null)}
+          onPermissionsRevoked={() => setSession(null)}
         />
       ) : null}
 
@@ -143,6 +165,7 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
           </span>
         ) : null}
         <button
+          aria-busy={busy}
           aria-expanded={expanded}
           aria-label={
             expanded
@@ -152,6 +175,7 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
                 : "Abrir partners"
           }
           className="partner-launcher__fab"
+          disabled={busy && !session && !pendingPartner}
           onClick={onFabClick}
           type="button"
         >
