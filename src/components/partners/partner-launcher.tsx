@@ -16,10 +16,18 @@ type ActiveSession = {
   grant: IssuedGrant;
 };
 
+function isGrantFresh(grant: IssuedGrant): boolean {
+  const expiresAt = Date.parse(grant.expiresAt);
+  if (Number.isNaN(expiresAt)) return false;
+  // Refresh a few seconds before expiry so the iframe does not start with a dead grant.
+  return expiresAt > Date.now() + 5_000;
+}
+
 export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherProps) {
   const [openList, setOpenList] = useState(false);
   const [pendingPartner, setPendingPartner] = useState<PartnerLaunchItem | null>(null);
   const [session, setSession] = useState<ActiveSession | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
 
@@ -42,19 +50,28 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
       setOpenList(false);
       setConsentError(null);
       setSession({ partner, grant: payload });
+      setPanelOpen(true);
     } catch (error) {
       setConsentError(error instanceof Error ? error.message : "No pudimos abrir el partner");
       // Keep consent open when reuse/grant fails after preferences existed.
       setPendingPartner((current) => current ?? partner);
+      setPanelOpen(false);
     } finally {
       setBusy(false);
     }
   }
 
   async function openPartner(partner: PartnerLaunchItem) {
-    setSession(null);
     setConsentError(null);
     setOpenList(false);
+
+    // Keep the in-memory session across close/open until a full page reload (or revoke).
+    if (session?.partner.id === partner.id && isGrantFresh(session.grant)) {
+      setPendingPartner(null);
+      setPanelOpen(true);
+      return;
+    }
+
     setBusy(true);
     try {
       const response = await fetch(
@@ -63,29 +80,45 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
       if (response.ok) {
         const payload = (await response.json()) as { scopes: string[] | null };
         if (payload.scopes !== null) {
-          // issueGrant owns busy for the grant request.
           await issueGrant(partner, payload.scopes as PartnerScope[]);
           return;
         }
       }
+      setSession(null);
+      setPanelOpen(false);
       setPendingPartner(partner);
       setBusy(false);
     } catch {
+      setSession(null);
+      setPanelOpen(false);
       setPendingPartner(partner);
       setBusy(false);
     }
   }
 
-  function closeAll() {
+  function hidePanel() {
     setOpenList(false);
     setPendingPartner(null);
     setConsentError(null);
+    setPanelOpen(false);
+  }
+
+  function clearSession() {
     setSession(null);
+    setPanelOpen(false);
   }
 
   function onFabClick() {
-    if (session || pendingPartner || openList) {
-      closeAll();
+    if (panelOpen || pendingPartner || openList) {
+      hidePanel();
+      return;
+    }
+    if (session && partners.length === 1 && partners[0]?.id === session.partner.id) {
+      if (isGrantFresh(session.grant)) {
+        setPanelOpen(true);
+        return;
+      }
+      void openPartner(session.partner);
       return;
     }
     if (partners.length === 1 && partners[0]) {
@@ -96,7 +129,7 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
   }
 
   const defaultPartner = partners[0];
-  const expanded = Boolean(openList || pendingPartner || session || busy);
+  const expanded = Boolean(openList || pendingPartner || (session && panelOpen) || busy);
 
   return (
     <div className="partner-launcher">
@@ -142,7 +175,7 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
         />
       ) : null}
 
-      {session ? (
+      {session && panelOpen ? (
         <PartnerEmbedPanel
           embedMode={session.partner.embedMode}
           embedUrl={session.grant.embedUrl}
@@ -151,8 +184,8 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
           placement="docked"
           targetOrigin={session.grant.targetOrigin}
           title={session.partner.name}
-          onClose={() => setSession(null)}
-          onPermissionsRevoked={() => setSession(null)}
+          onClose={hidePanel}
+          onPermissionsRevoked={clearSession}
         />
       ) : null}
 
