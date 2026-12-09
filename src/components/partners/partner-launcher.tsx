@@ -175,18 +175,27 @@ export function PartnerLauncher({ partners, isMinor = false }: PartnerLauncherPr
         />
       ) : null}
 
-      {session && panelOpen ? (
-        <PartnerEmbedPanel
-          embedMode={session.partner.embedMode}
-          embedUrl={session.grant.embedUrl}
-          grantJwt={session.grant.grantJwt}
-          partnerId={session.partner.id}
-          placement="docked"
-          targetOrigin={session.grant.targetOrigin}
-          title={session.partner.name}
-          onClose={hidePanel}
-          onPermissionsRevoked={clearSession}
-        />
+      {session ? (
+        <div
+          aria-hidden={!panelOpen}
+          className={
+            panelOpen
+              ? "partner-launcher__session"
+              : "partner-launcher__session partner-launcher__session--hidden"
+          }
+        >
+          <PartnerEmbedPanel
+            embedMode={session.partner.embedMode}
+            embedUrl={session.grant.embedUrl}
+            grantJwt={session.grant.grantJwt}
+            partnerId={session.partner.id}
+            placement="docked"
+            targetOrigin={session.grant.targetOrigin}
+            title={session.partner.name}
+            onClose={hidePanel}
+            onPermissionsRevoked={clearSession}
+          />
+        </div>
       ) : null}
 
       <div className="partner-launcher__fab-wrap">
