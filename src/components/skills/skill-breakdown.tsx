@@ -77,24 +77,29 @@ export function SkillGrowth({ comparison, limit = 3 }: { comparison: SkillCompar
 /**
  * The radar as text: every skill with its score, level and the weeks that
  * develop it. With `final`, each row shows where the learner started.
+ * Pass `category` to show only one group (e.g. inside tabs).
  */
 export function SkillBreakdown({
   baseline,
   final = null,
   dense = false,
+  category,
 }: {
   baseline: SkillResults;
   final?: SkillResults | null;
   /** Drops descriptions and week hints, for narrow columns. */
   dense?: boolean;
+  /** When set, renders only that category and omits its group heading. */
+  category?: (typeof skillCategories)[number];
 }) {
+  const categories = category ? [category] : skillCategories;
   return (
     <div className={`skill-breakdown${dense ? " skill-breakdown--dense" : ""}`}>
-      {skillCategories.map((category) => (
-        <section className={`skill-breakdown__group skill-breakdown__group--${category}`} key={category}>
-          <h3>{skillCategoryLabels[category]}</h3>
+      {categories.map((group) => (
+        <section className={`skill-breakdown__group skill-breakdown__group--${group}`} key={group}>
+          {category ? null : <h3>{skillCategoryLabels[group]}</h3>}
           <ul>
-            {listSkillsByCategory(category).map((skill) => {
+            {listSkillsByCategory(group).map((skill) => {
               const before = scoreIn(baseline, skill.id);
               const current = final ? scoreIn(final, skill.id) : before;
               const level = getSkillLevel(current);
