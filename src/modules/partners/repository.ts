@@ -265,3 +265,39 @@ export async function findConsentPreferences(
     .limit(1);
   return row ?? null;
 }
+
+export async function deleteConsentPreferences(
+  partnerId: string,
+  userId: string,
+  database: Database = db,
+): Promise<boolean> {
+  const rows = await database
+    .delete(partnerConsentPreferences)
+    .where(
+      and(
+        eq(partnerConsentPreferences.partnerId, partnerId),
+        eq(partnerConsentPreferences.userId, userId),
+      ),
+    )
+    .returning({ id: partnerConsentPreferences.id });
+  return rows.length > 0;
+}
+
+export async function revokeGrantsForPartnerUser(
+  partnerId: string,
+  userId: string,
+  database: Database = db,
+): Promise<number> {
+  const rows = await database
+    .update(partnerConsentGrants)
+    .set({ status: "revoked", updatedAt: new Date() })
+    .where(
+      and(
+        eq(partnerConsentGrants.partnerId, partnerId),
+        eq(partnerConsentGrants.userId, userId),
+        eq(partnerConsentGrants.status, "active"),
+      ),
+    )
+    .returning({ id: partnerConsentGrants.id });
+  return rows.length;
+}

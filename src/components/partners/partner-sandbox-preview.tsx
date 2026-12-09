@@ -46,10 +46,12 @@ export function PartnerSandboxPreview({
           embedMode={embedMode}
           embedUrl={session.embedUrl}
           grantJwt={session.grantJwt}
+          partnerId={partnerId}
           sandboxPreview
           targetOrigin={session.targetOrigin}
           title={partnerName}
           onClose={() => setSession(null)}
+          onPermissionsRevoked={() => setSession(null)}
         />
       ) : null}
     </>

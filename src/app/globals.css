@@ -6816,30 +6816,77 @@ label.filter-controls__search input {
 .partner-embed__chrome h2 { font-size: 18px; margin: 0; }
 .partner-embed__chrome-actions { align-items: center; display: flex; gap: 8px; }
 .partner-embed__chrome--quiet {
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
   justify-content: flex-start;
-  padding: 8px 12px;
+  min-height: 0;
+  padding: 4px 10px;
 }
-.partner-embed__quiet-link {
+.partner-embed__menu {
+  position: relative;
+}
+.partner-embed__gear {
   align-items: center;
   background: transparent;
   border: 0;
+  border-radius: 8px;
   color: var(--muted);
   cursor: pointer;
   display: inline-flex;
-  font-size: 11px;
-  font-weight: 600;
-  gap: 5px;
+  height: 24px;
+  justify-content: center;
   padding: 0;
-  text-decoration: none;
+  width: 24px;
 }
-.partner-embed__quiet-link:hover {
+.partner-embed__gear:hover {
+  background: #f4f1ea;
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
-.partner-embed__report svg {
-  flex-shrink: 0;
+.partner-embed__gear:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.partner-embed__menu-panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgb(15 48 40 / 14%);
+  display: grid;
+  gap: 2px;
+  left: 0;
+  min-width: 180px;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 5;
+}
+.partner-embed__menu-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 8px;
+  padding: 8px 10px;
+  text-align: left;
+  width: 100%;
+}
+.partner-embed__menu-item:hover {
+  background: #f4f1ea;
+}
+.partner-embed__menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.partner-embed__menu-item--danger {
+  color: var(--clay);
+}
+.partner-embed__menu-item--danger:hover {
+  background: color-mix(in srgb, var(--clay) 10%, white);
 }
 .partner-embed__quiet-close {
   background: transparent;
@@ -6853,6 +6900,10 @@ label.filter-controls__search input {
 }
 .partner-embed__quiet-close:hover {
   color: var(--ink);
+}
+.partner-embed__quiet-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .partner-embed__badge {
   background: #fff1c8;
