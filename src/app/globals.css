@@ -6159,6 +6159,26 @@ label.filter-controls__search input {
   right: max(16px, env(safe-area-inset-right));
   z-index: 80;
 }
+/* Keep the iframe mounted while "closed" so partner chat state survives hide/show. */
+.partner-launcher__session {
+  display: contents;
+}
+.partner-launcher__session--hidden {
+  display: block;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: fixed;
+  right: -9999px;
+  bottom: 0;
+  visibility: hidden;
+  width: 0;
+}
+.partner-launcher__session--hidden .partner-embed {
+  height: min(560px, calc(100dvh - 6.5rem));
+  width: min(380px, calc(100vw - 24px));
+}
 .partner-launcher__fab-wrap {
   position: relative;
 }
