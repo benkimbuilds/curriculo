@@ -41,6 +41,24 @@ function isPartnerStatus(value: string | undefined): value is PartnerStatus {
   return Boolean(value && value in statusLabels);
 }
 
+function hostLabel(value: string): string {
+  try {
+    return new URL(value).host;
+  } catch {
+    return value;
+  }
+}
+
+function shortenUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    const path = url.pathname === "/" ? "" : url.pathname;
+    return `${url.host}${path}`;
+  } catch {
+    return value;
+  }
+}
+
 export default async function AdminPartnersPage({
   searchParams,
 }: {
@@ -210,62 +228,74 @@ export default async function AdminPartnersPage({
             className="partner-admin__table"
             columns={[
               { label: "Integración" },
-              { label: "Estado" },
-              { label: "Modalidad" },
+              { className: "partner-admin__col-status", label: "Estado" },
+              { className: "partner-admin__col-mode", label: "Modalidad" },
               { label: "Orígenes" },
-              { className: "data-table__action", label: <span className="sr-only">Acciones</span> },
+              { className: "partner-admin__col-actions", label: "Acciones" },
             ]}
           >
-            {visible.map((partner) => (
-              <tr key={partner.id}>
-                <td>
-                  <div className="partner-admin__identity">
-                    {partner.iconUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img alt="" className="partner-admin__icon" height={36} src={partner.iconUrl} width={36} />
-                    ) : (
-                      <span aria-hidden="true" className="partner-admin__icon-fallback">
-                        {partner.name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <div>
-                      <strong>{partner.name}</strong>
-                      <small>{partner.iframeUrl || "Sin URL de embed"}</small>
+            {visible.map((partner) => {
+              const embedLabel = partner.iframeUrl ? shortenUrl(partner.iframeUrl) : "Sin URL de embed";
+              const modality =
+                partner.embedMode === "agent_template" ? "Plantilla de agente" : "Iframe";
+              return (
+                <tr key={partner.id}>
+                  <td>
+                    <div className="partner-admin__identity">
+                      {partner.iconUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img alt="" className="partner-admin__icon" height={40} src={partner.iconUrl} width={40} />
+                      ) : (
+                        <span aria-hidden="true" className="partner-admin__icon-fallback">
+                          {partner.name.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <div className="partner-admin__identity-copy">
+                        <strong>{partner.name}</strong>
+                        <small title={partner.iframeUrl ?? undefined}>{embedLabel}</small>
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td>
-                  <StatusPill tone={statusTone[partner.status]}>
-                    {statusLabels[partner.status]}
-                  </StatusPill>
-                </td>
-                <td>{partner.embedMode === "agent_template" ? "Plantilla de agente" : "Iframe"}</td>
-                <td>
-                  <div className="partner-admin__origins">
-                    {(partner.allowedOrigins ?? []).length === 0 ? (
-                      <small>—</small>
-                    ) : (
-                      (partner.allowedOrigins ?? []).map((origin) => (
-                        <code key={origin}>{origin}</code>
-                      ))
-                    )}
-                  </div>
-                </td>
-                <td>
-                  <div className="partner-admin__actions">
-                    {partner.status === "pending_review" || partner.status === "revoked" ? (
-                      <PartnerApproveButton partnerId={partner.id} />
-                    ) : null}
-                    {partner.status === "approved" || partner.status === "pending_review" ? (
-                      <PartnerRevokeButton partnerId={partner.id} />
-                    ) : null}
-                    <Link className="button button--ghost" href={`/partner/${partner.id}`}>
-                      Abrir
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="partner-admin__col-status">
+                    <StatusPill tone={statusTone[partner.status]}>
+                      {statusLabels[partner.status]}
+                    </StatusPill>
+                  </td>
+                  <td className="partner-admin__col-mode">
+                    <span className="partner-admin__mode">{modality}</span>
+                  </td>
+                  <td>
+                    <div className="partner-admin__origins">
+                      {(partner.allowedOrigins ?? []).length === 0 ? (
+                        <span className="partner-admin__origins-empty">Sin orígenes</span>
+                      ) : (
+                        (partner.allowedOrigins ?? []).map((origin) => (
+                          <code key={origin} title={origin}>
+                            {hostLabel(origin)}
+                          </code>
+                        ))
+                      )}
+                    </div>
+                  </td>
+                  <td className="partner-admin__col-actions">
+                    <div className="partner-admin__actions">
+                      {partner.status === "pending_review" || partner.status === "revoked" ? (
+                        <PartnerApproveButton compact partnerId={partner.id} />
+                      ) : null}
+                      {partner.status === "approved" || partner.status === "pending_review" ? (
+                        <PartnerRevokeButton compact partnerId={partner.id} />
+                      ) : null}
+                      <Link
+                        className="button button--ghost partner-admin__action-btn"
+                        href={`/partner/${partner.id}`}
+                      >
+                        Abrir
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </DataTable>
         )}
       </section>

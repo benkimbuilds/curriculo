@@ -106,6 +106,15 @@ describe("skill breakdown", () => {
     expect(summary).toContain("+34 desde el inicio");
     expect(summary).toContain("0 desde el inicio");
   });
+
+  it("can show a single category without its group heading", () => {
+    const html = renderToStaticMarkup(<SkillBreakdown baseline={baseline} category="soft" dense />);
+    expect(html).not.toContain("Habilidades blandas");
+    expect(html).not.toContain("Habilidades técnicas");
+    expect(html).toContain("Resolución de problemas");
+    expect(html).not.toContain("Terminal, Git y GitHub");
+    expect(html.match(/class="skill-row"/g)).toHaveLength(4);
+  });
 });
 
 describe("skill growth", () => {
