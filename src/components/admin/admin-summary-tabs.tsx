@@ -8,6 +8,7 @@ import { ArrowRight } from "@/components/icons";
 import { Avatar, StatusPill } from "@/components/ui";
 import type {
   AccountStatusPoint,
+  EvaluationOverview,
   RoleDistributionPoint,
   SignupsTrendPoint,
 } from "@/modules/admin/summary-metrics";
@@ -25,6 +26,7 @@ type AdminSummaryTabsProps = {
   signupsTrend: SignupsTrendPoint[];
   accountStatus: AccountStatusPoint[];
   roleDistribution: RoleDistributionPoint[];
+  evaluationOverview: EvaluationOverview;
   recentAccounts: RecentAccount[];
 };
 
@@ -39,6 +41,7 @@ export function AdminSummaryTabs({
   signupsTrend,
   accountStatus,
   roleDistribution,
+  evaluationOverview,
   recentAccounts,
 }: AdminSummaryTabsProps) {
   const [activeTab, setActiveTab] = useState<TabId>("graficas");
@@ -75,6 +78,7 @@ export function AdminSummaryTabs({
       >
         <AdminSummaryCharts
           accountStatus={accountStatus}
+          evaluationOverview={evaluationOverview}
           roleDistribution={roleDistribution}
           signupsTrend={signupsTrend}
         />

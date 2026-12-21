@@ -1,14 +1,14 @@
-import { count, desc, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { UserCheck } from "lucide-react";
+import { CalendarCheck, GraduationCap, UserCheck } from "lucide-react";
 
-import { AdminSummaryTabs } from "@/components/admin/admin-summary-tabs";
-import { ArrowRight, Compass, Shield } from "@/components/icons";
-import { SidebarProgramaIcon, SidebarUsuariosIcon } from "@/components/sidebar-icons";
+import { AdminSummaryCharts } from "@/components/admin/admin-summary-charts";
+import { ArrowRight, Compass } from "@/components/icons";
+import { SidebarUsuariosIcon } from "@/components/sidebar-icons";
 import { db } from "@/db";
-import { enrollments, roleAssignments, user } from "@/db/schema";
+import { roleAssignments, user } from "@/db/schema";
 import { loadAdminSummaryCharts } from "@/modules/admin/summary-metrics";
 import { getCurrentSession } from "@/modules/auth/session";
 import { requirePermission } from "@/modules/authorization/service";
@@ -19,33 +19,22 @@ export default async function AdminPage() {
   if (!session) redirect("/iniciar-sesion");
   const organizationId = await resolveDefaultOrganizationId();
   await requirePermission(session.user.id, organizationId, "role:manage");
-  const [[accounts], [activeAccounts], [activeEnrollments], [accessRoles], recentAccounts, charts] =
+  const [[accounts], [activeAccounts], [mentors], charts] =
     await Promise.all([
       db.select({ value: count() }).from(user),
       db.select({ value: count() }).from(user).where(eq(user.isActive, true)),
-      db.select({ value: count() }).from(enrollments).where(eq(enrollments.status, "active")),
-      db.select({ value: count() }).from(roleAssignments).where(eq(roleAssignments.organizationId, organizationId)),
       db
-        .select({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          emailVerified: user.emailVerified,
-          isActive: user.isActive,
-          createdAt: user.createdAt,
-        })
-        .from(user)
-        .orderBy(desc(user.createdAt))
-        .limit(6),
+        .select({ value: count() })
+        .from(roleAssignments)
+        .where(and(eq(roleAssignments.organizationId, organizationId), eq(roleAssignments.role, "instructor"))),
       loadAdminSummaryCharts(organizationId),
     ]);
 
   const totalAccounts = accounts?.value ?? 0;
   const totalActiveAccounts = activeAccounts?.value ?? 0;
-  const totalActiveEnrollments = activeEnrollments?.value ?? 0;
-  const totalAccessRoles = accessRoles?.value ?? 0;
+  const totalMentors = mentors?.value ?? 0;
   const activeRate = totalAccounts > 0 ? Math.round((totalActiveAccounts / totalAccounts) * 100) : 0;
-  const rolesPerAccount = totalAccounts > 0 ? (totalAccessRoles / totalAccounts).toFixed(1) : "0.0";
+  const weeklyAttendanceAverage = 0;
 
   return (
     <div className="app-content app-content--wide admin-overview">
@@ -69,20 +58,7 @@ export default async function AdminPage() {
           </div>
         </header>
 
-        <section aria-label="Indicadores clave" className="admin-overview__kpis">
-        <article className="admin-kpi">
-          <div className="admin-kpi__top">
-            <span className="admin-kpi__label">Cuentas registradas</span>
-            <span aria-hidden="true" className="admin-kpi__icon">
-              <SidebarUsuariosIcon />
-            </span>
-          </div>
-          <strong className="admin-kpi__value">{totalAccounts}</strong>
-          <div className="admin-kpi__footer">
-            <small>Total en la organización</small>
-          </div>
-        </article>
-
+        <section aria-label="Indicadores clave" className="admin-overview__kpis admin-overview__kpis--three">
         <article className="admin-kpi admin-kpi--highlight">
           <div className="admin-kpi__top">
             <span className="admin-kpi__label">Cuentas activas</span>
@@ -104,46 +80,34 @@ export default async function AdminPage() {
 
         <article className="admin-kpi">
           <div className="admin-kpi__top">
-            <span className="admin-kpi__label">Inscripciones activas</span>
+            <span className="admin-kpi__label">Mentores</span>
             <span aria-hidden="true" className="admin-kpi__icon">
-              <SidebarProgramaIcon />
+              <GraduationCap strokeWidth={1.8} />
             </span>
           </div>
-          <strong className="admin-kpi__value">{totalActiveEnrollments}</strong>
+          <strong className="admin-kpi__value">{totalMentors}</strong>
           <div className="admin-kpi__footer">
-            <small>En programa vigente</small>
+            <small>Activos en la organización</small>
           </div>
         </article>
 
         <article className="admin-kpi">
           <div className="admin-kpi__top">
-            <span className="admin-kpi__label">Roles asignados</span>
+            <span className="admin-kpi__label">Asistencia promedio semanal</span>
             <span aria-hidden="true" className="admin-kpi__icon">
-              <Shield />
+              <CalendarCheck strokeWidth={1.8} />
             </span>
           </div>
-          <div className="admin-kpi__value-row">
-            <strong className="admin-kpi__value">{totalAccessRoles}</strong>
-            <span className="admin-kpi__meta">{rolesPerAccount} / cuenta</span>
-          </div>
-          <div className="admin-kpi__footer">
-            <small>En la organización</small>
-          </div>
+          <strong className="admin-kpi__value">{weeklyAttendanceAverage}</strong>
+          <div className="admin-kpi__footer"></div>
         </article>
       </section>
       </div>
 
       <div className="admin-overview__scroll">
-        <AdminSummaryTabs
+        <AdminSummaryCharts
           accountStatus={charts.accountStatus}
-          recentAccounts={recentAccounts.map((account) => ({
-            id: account.id,
-            name: account.name,
-            email: account.email,
-            emailVerified: account.emailVerified,
-            isActive: account.isActive,
-            createdAt: account.createdAt.toISOString(),
-          }))}
+          evaluationOverview={charts.evaluationOverview}
           roleDistribution={charts.roleDistribution}
           signupsTrend={charts.signupsTrend}
         />
