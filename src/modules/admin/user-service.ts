@@ -14,6 +14,7 @@ import {
   moderationActions,
   roleAssignments,
   session as authSession,
+  skillDiagnostics,
   submissions,
   user,
 } from "@/db/schema";
@@ -495,6 +496,7 @@ export type AdminUserListItem = {
   createdAt: Date;
   lastAccessAt: Date | null;
   roles: PlatformRole[];
+  evaluationStatus: "completed" | "in_progress" | "none";
   enrollment: { mode: "self_paced" | "facilitated"; status: string } | null;
 };
 
@@ -571,7 +573,7 @@ export async function listPaginatedAdminUsers({
     .offset(offset);
 
   const userIds = accounts.map((a) => a.id);
-  const [rolesRows, enrollmentRows, lastAccessRows] = userIds.length
+  const [rolesRows, enrollmentRows, lastAccessRows, diagnosticRows] = userIds.length
     ? await Promise.all([
         db
           .select({ userId: roleAssignments.userId, role: roleAssignments.role })
@@ -598,8 +600,15 @@ export async function listPaginatedAdminUsers({
           .from(authSession)
           .where(inArray(authSession.userId, userIds))
           .groupBy(authSession.userId),
+        db
+          .select({
+            userId: skillDiagnostics.userId,
+            status: skillDiagnostics.status,
+          })
+          .from(skillDiagnostics)
+          .where(inArray(skillDiagnostics.userId, userIds)),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
 
   const rolesByUser = new Map<string, PlatformRole[]>();
   for (const row of rolesRows) {
@@ -622,11 +631,21 @@ export async function listPaginatedAdminUsers({
     }
   }
 
+  const evaluationStatusByUser = new Map<string, "completed" | "in_progress">();
+  for (const row of diagnosticRows) {
+    if (row.status === "completed") {
+      evaluationStatusByUser.set(row.userId, "completed");
+    } else if (!evaluationStatusByUser.has(row.userId)) {
+      evaluationStatusByUser.set(row.userId, "in_progress");
+    }
+  }
+
   return {
     items: accounts.map((accountItem) => ({
       ...accountItem,
       lastAccessAt: lastAccessByUser.get(accountItem.id) ?? null,
       roles: rolesByUser.get(accountItem.id) ?? [],
+      evaluationStatus: evaluationStatusByUser.get(accountItem.id) ?? "none",
       enrollment: enrollmentByUser.get(accountItem.id) ?? null,
     })),
     totalCount,

@@ -111,8 +111,9 @@ export default async function AdminUsersPage({
           className="user-directory__table"
           columns={[
             { label: "Persona" },
-            { label: "Verificación" },
             { label: "Roles" },
+            { label: "Verificación" },
+            { label: "Evaluación" },
             { label: "Programa" },
             { label: "Registro" },
             { label: "Último acceso" },
@@ -138,6 +139,17 @@ export default async function AdminUsersPage({
                 </Link>
               </td>
               <td>
+                <span className="user-directory__roles">
+                  {account.roles.length ? (
+                    account.roles.map((role) => (
+                      <StatusPill key={role}>{roleLabels[role]}</StatusPill>
+                    ))
+                  ) : (
+                    <small>Sin rol</small>
+                  )}
+                </span>
+              </td>
+              <td>
                 <StatusPill
                   tone={account.isActive ? (account.emailVerified ? "good" : "warm") : "neutral"}
                 >
@@ -149,15 +161,21 @@ export default async function AdminUsersPage({
                 </StatusPill>
               </td>
               <td>
-                <span className="user-directory__roles">
-                  {account.roles.length ? (
-                    account.roles.map((role) => (
-                      <StatusPill key={role}>{roleLabels[role]}</StatusPill>
-                    ))
-                  ) : (
-                    <small>Sin rol</small>
-                  )}
-                </span>
+                <StatusPill
+                  tone={
+                    account.evaluationStatus === "completed"
+                      ? "good"
+                      : account.evaluationStatus === "in_progress"
+                        ? "warm"
+                        : "neutral"
+                  }
+                >
+                  {account.evaluationStatus === "completed"
+                    ? "Completada"
+                    : account.evaluationStatus === "in_progress"
+                      ? "En progreso"
+                      : "Pendiente"}
+                </StatusPill>
               </td>
               <td>
                 {account.enrollment ? (
