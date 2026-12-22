@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, QrCode, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -80,6 +80,14 @@ export function AccountMenu() {
         </span>
       </summary>
       <div>
+        <Link
+          href="/asistencia"
+          onClick={() => {
+            if (detailsRef.current) detailsRef.current.open = false;
+          }}
+        >
+          Checar asistencia (QR)
+        </Link>
         {showProfile ? (
           <Link
             href="/perfil"
@@ -122,6 +130,14 @@ export function SidebarAccountFooter() {
         {roleLabel ? <small>{roleLabel}</small> : null}
       </div>
       <div className="sidebar__account-actions">
+        <Link
+          aria-label="Checar asistencia"
+          className="sidebar__account-btn"
+          href="/asistencia"
+          title="Checar asistencia"
+        >
+          <QrCode size={17} strokeWidth={1.75} />
+        </Link>
         {showProfile ? (
           <Link
             aria-label="Mi perfil"

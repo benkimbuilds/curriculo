@@ -1,3 +1,4 @@
+import { QrCode } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AccountMenu } from "./auth/account-menu";
@@ -32,6 +33,7 @@ const studentLinks: SidebarLink[] = [
   { href: "/programa", label: "Mi programa", icon: "book" },
   { href: "/mis-proyectos", label: "Mis proyectos", icon: "folder" },
   { href: "/galeria", label: "Comunidad", icon: "grid" },
+  { href: "/asistencia", label: "Asistencia", icon: "qr" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];
 
@@ -44,6 +46,7 @@ const staffLinks: SidebarLink[] = [
 const adminLinks: SidebarLink[] = [
   { href: "/admin", label: "Resumen", icon: "summary" },
   { href: "/admin/usuarios", label: "Usuarios", icon: "users" },
+  { href: "/admin/asistencia", label: "Asistencia", icon: "qr" },
   { href: "/admin/partners", label: "Partners", icon: "partner" },
   { href: "/staff", label: "Cohortes", icon: "people" },
   { href: "/staff/mentoria", label: "Mentoría", icon: "message" },
@@ -67,6 +70,7 @@ const learningLinks: SidebarLink[] = [
 
 const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = {
   "/admin": "role:manage",
+  "/admin/asistencia": "role:manage",
   "/admin/curriculo": "curriculum:audit",
   "/admin/usuarios": "role:manage",
   "/admin/partners": "partner:review",
@@ -166,6 +170,14 @@ export async function AppShell({ children, userName }: { children: ReactNode; us
         <header className="mobile-app-header">
           <Logo />
           <div className="mobile-app-header__actions">
+            <Link
+              aria-label="Checar asistencia"
+              className="mobile-app-header__qr"
+              href="/asistencia"
+              title="Checar asistencia"
+            >
+              <QrCode size={18} strokeWidth={1.9} />
+            </Link>
             <AccountMenu />
             <MobileNavMenu>
               {links.map(({ href, label, icon }) => {
