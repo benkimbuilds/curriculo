@@ -114,6 +114,7 @@ export default async function AdminUsersPage({
             { label: "Roles" },
             { label: "Verificación" },
             { label: "Evaluación" },
+            { label: "Asistencia" },
             { label: "Programa" },
             { label: "Registro" },
             { label: "Último acceso" },
@@ -175,6 +176,15 @@ export default async function AdminUsersPage({
                     : account.evaluationStatus === "in_progress"
                       ? "En progreso"
                       : "Pendiente"}
+                </StatusPill>
+              </td>
+              <td>
+                <StatusPill tone={account.checkedInToday ? "good" : "neutral"}>
+                  {account.checkedInToday
+                    ? `Hoy · ${account.attendanceCount}`
+                    : account.attendanceCount > 0
+                      ? `${account.attendanceCount} ${account.attendanceCount === 1 ? "día" : "días"}`
+                      : "Sin registros"}
                 </StatusPill>
               </td>
               <td>
