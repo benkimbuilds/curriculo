@@ -953,6 +953,22 @@ export const mailOutbox = pgTable(
   (table) => [index("mail_outbox_pending_idx").on(table.status, table.availableAt)],
 );
 
+export const branches = pgTable(
+  "branches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 120 }).notNull(),
+    name: varchar("name", { length: 160 }).notNull(),
+    timezone: varchar("timezone", { length: 64 }).default("America/Mexico_City").notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    ...timestamps,
+  },
+  (table) => [unique("branches_org_slug_unique").on(table.organizationId, table.slug)],
+);
+
 export const dailyAttendanceQr = pgTable(
   "daily_attendance_qr",
   {
@@ -960,13 +976,16 @@ export const dailyAttendanceQr = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
     attendanceDate: varchar("attendance_date", { length: 10 }).notNull(),
     token: varchar("token", { length: 64 }).notNull().unique(),
     createdByUserId: uuid("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    unique("daily_attendance_qr_org_date_unique").on(table.organizationId, table.attendanceDate),
+    unique("daily_attendance_qr_branch_date_unique").on(table.branchId, table.attendanceDate),
   ],
 );
 
@@ -977,6 +996,9 @@ export const attendanceCheckIns = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
     attendanceDate: varchar("attendance_date", { length: 10 }).notNull(),
     qrId: uuid("qr_id")
       .notNull()
@@ -987,11 +1009,12 @@ export const attendanceCheckIns = pgTable(
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    unique("attendance_check_ins_org_date_user_unique").on(
-      table.organizationId,
+    unique("attendance_check_ins_branch_date_user_unique").on(
+      table.branchId,
       table.attendanceDate,
       table.userId,
     ),
+    index("attendance_check_ins_branch_date_idx").on(table.branchId, table.attendanceDate),
     index("attendance_check_ins_org_date_idx").on(table.organizationId, table.attendanceDate),
   ],
 );
@@ -1040,6 +1063,7 @@ export const schema = {
   partnerConsentPreferences,
   auditEvents,
   mailOutbox,
+  branches,
   dailyAttendanceQr,
   attendanceCheckIns,
 };
