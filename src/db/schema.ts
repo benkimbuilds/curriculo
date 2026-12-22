@@ -953,6 +953,49 @@ export const mailOutbox = pgTable(
   (table) => [index("mail_outbox_pending_idx").on(table.status, table.availableAt)],
 );
 
+export const dailyAttendanceQr = pgTable(
+  "daily_attendance_qr",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    attendanceDate: varchar("attendance_date", { length: 10 }).notNull(),
+    token: varchar("token", { length: 64 }).notNull().unique(),
+    createdByUserId: uuid("created_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("daily_attendance_qr_org_date_unique").on(table.organizationId, table.attendanceDate),
+  ],
+);
+
+export const attendanceCheckIns = pgTable(
+  "attendance_check_ins",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    attendanceDate: varchar("attendance_date", { length: 10 }).notNull(),
+    qrId: uuid("qr_id")
+      .notNull()
+      .references(() => dailyAttendanceQr.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("attendance_check_ins_org_date_user_unique").on(
+      table.organizationId,
+      table.attendanceDate,
+      table.userId,
+    ),
+    index("attendance_check_ins_org_date_idx").on(table.organizationId, table.attendanceDate),
+  ],
+);
+
 export const schema = {
   user,
   session,
@@ -997,6 +1040,8 @@ export const schema = {
   partnerConsentPreferences,
   auditEvents,
   mailOutbox,
+  dailyAttendanceQr,
+  attendanceCheckIns,
 };
 
 export type User = typeof user.$inferSelect;

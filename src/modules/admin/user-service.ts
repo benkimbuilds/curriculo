@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   account,
   announcements,
+  attendanceCheckIns,
   cohortInvitations,
   enrollments,
   evaluationOverrides,
@@ -19,6 +20,7 @@ import {
   user,
 } from "@/db/schema";
 import { recordAuditEvent } from "@/modules/audit/service";
+import { getTodayAttendanceDate } from "@/modules/attendance/service";
 import { hashPassword } from "@/modules/auth/password";
 import { requirePermission } from "@/modules/authorization/service";
 import type { PlatformRole } from "@/modules/authorization/policy";
@@ -497,6 +499,8 @@ export type AdminUserListItem = {
   lastAccessAt: Date | null;
   roles: PlatformRole[];
   evaluationStatus: "completed" | "in_progress" | "none";
+  attendanceCount: number;
+  checkedInToday: boolean;
   enrollment: { mode: "self_paced" | "facilitated"; status: string } | null;
 };
 
@@ -572,8 +576,9 @@ export async function listPaginatedAdminUsers({
     .limit(safePageSize)
     .offset(offset);
 
+  const todayDate = getTodayAttendanceDate();
   const userIds = accounts.map((a) => a.id);
-  const [rolesRows, enrollmentRows, lastAccessRows, diagnosticRows] = userIds.length
+  const [rolesRows, enrollmentRows, lastAccessRows, diagnosticRows, attendanceRows] = userIds.length
     ? await Promise.all([
         db
           .select({ userId: roleAssignments.userId, role: roleAssignments.role })
@@ -607,8 +612,22 @@ export async function listPaginatedAdminUsers({
           })
           .from(skillDiagnostics)
           .where(inArray(skillDiagnostics.userId, userIds)),
+        db
+          .select({
+            userId: attendanceCheckIns.userId,
+            total: count(),
+            today: sql<number>`cast(count(*) filter (where ${attendanceCheckIns.attendanceDate} = ${todayDate}) as integer)`,
+          })
+          .from(attendanceCheckIns)
+          .where(
+            and(
+              eq(attendanceCheckIns.organizationId, organizationId),
+              inArray(attendanceCheckIns.userId, userIds),
+            ),
+          )
+          .groupBy(attendanceCheckIns.userId),
       ])
-    : [[], [], [], []];
+    : [[], [], [], [], []];
 
   const rolesByUser = new Map<string, PlatformRole[]>();
   for (const row of rolesRows) {
@@ -640,14 +659,27 @@ export async function listPaginatedAdminUsers({
     }
   }
 
+  const attendanceByUser = new Map<string, { total: number; checkedInToday: boolean }>();
+  for (const row of attendanceRows) {
+    attendanceByUser.set(row.userId, {
+      total: Number(row.total ?? 0),
+      checkedInToday: Number(row.today ?? 0) > 0,
+    });
+  }
+
   return {
-    items: accounts.map((accountItem) => ({
-      ...accountItem,
-      lastAccessAt: lastAccessByUser.get(accountItem.id) ?? null,
-      roles: rolesByUser.get(accountItem.id) ?? [],
-      evaluationStatus: evaluationStatusByUser.get(accountItem.id) ?? "none",
-      enrollment: enrollmentByUser.get(accountItem.id) ?? null,
-    })),
+    items: accounts.map((accountItem) => {
+      const attendance = attendanceByUser.get(accountItem.id);
+      return {
+        ...accountItem,
+        lastAccessAt: lastAccessByUser.get(accountItem.id) ?? null,
+        roles: rolesByUser.get(accountItem.id) ?? [],
+        evaluationStatus: evaluationStatusByUser.get(accountItem.id) ?? "none",
+        attendanceCount: attendance?.total ?? 0,
+        checkedInToday: attendance?.checkedInToday ?? false,
+        enrollment: enrollmentByUser.get(accountItem.id) ?? null,
+      };
+    }),
     totalCount,
     page: safePage,
     pageSize: safePageSize,

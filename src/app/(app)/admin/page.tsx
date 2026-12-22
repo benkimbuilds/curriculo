@@ -2,7 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { CalendarCheck, GraduationCap, UserCheck } from "lucide-react";
+import { CalendarCheck, GraduationCap, QrCode, UserCheck } from "lucide-react";
 
 import { AdminSummaryCharts } from "@/components/admin/admin-summary-charts";
 import { ArrowRight, Compass } from "@/components/icons";
@@ -10,6 +10,7 @@ import { SidebarUsuariosIcon } from "@/components/sidebar-icons";
 import { db } from "@/db";
 import { roleAssignments, user } from "@/db/schema";
 import { loadAdminSummaryCharts } from "@/modules/admin/summary-metrics";
+import { getAttendanceStats } from "@/modules/attendance/service";
 import { getCurrentSession } from "@/modules/auth/session";
 import { requirePermission } from "@/modules/authorization/service";
 import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
@@ -19,7 +20,7 @@ export default async function AdminPage() {
   if (!session) redirect("/iniciar-sesion");
   const organizationId = await resolveDefaultOrganizationId();
   await requirePermission(session.user.id, organizationId, "role:manage");
-  const [[accounts], [activeAccounts], [mentors], charts] =
+  const [[accounts], [activeAccounts], [mentors], charts, attendanceStats] =
     await Promise.all([
       db.select({ value: count() }).from(user),
       db.select({ value: count() }).from(user).where(eq(user.isActive, true)),
@@ -28,13 +29,13 @@ export default async function AdminPage() {
         .from(roleAssignments)
         .where(and(eq(roleAssignments.organizationId, organizationId), eq(roleAssignments.role, "instructor"))),
       loadAdminSummaryCharts(organizationId),
+      getAttendanceStats(organizationId),
     ]);
 
   const totalAccounts = accounts?.value ?? 0;
   const totalActiveAccounts = activeAccounts?.value ?? 0;
   const totalMentors = mentors?.value ?? 0;
   const activeRate = totalAccounts > 0 ? Math.round((totalActiveAccounts / totalAccounts) * 100) : 0;
-  const weeklyAttendanceAverage = 0;
 
   return (
     <div className="app-content app-content--wide admin-overview">
@@ -46,6 +47,10 @@ export default async function AdminPage() {
             <p className="lede">Panorama de cuentas, acceso e inscripciones de la organización.</p>
           </div>
           <div className="admin-overview__actions">
+            <Link className="button button--secondary" href="/admin/asistencia">
+              <QrCode size={16} />
+              QR de asistencia
+            </Link>
             <Link className="button button--secondary" href="/admin/curriculo">
               <Compass />
               Currículo
@@ -93,13 +98,17 @@ export default async function AdminPage() {
 
         <article className="admin-kpi">
           <div className="admin-kpi__top">
-            <span className="admin-kpi__label">Asistencia promedio semanal</span>
+            <span className="admin-kpi__label">Asistencias de la semana</span>
             <span aria-hidden="true" className="admin-kpi__icon">
               <CalendarCheck strokeWidth={1.8} />
             </span>
           </div>
-          <strong className="admin-kpi__value">{weeklyAttendanceAverage}</strong>
-          <div className="admin-kpi__footer"></div>
+          <strong className="admin-kpi__value">{attendanceStats.weekCount}</strong>
+          <div className="admin-kpi__footer">
+            <small>
+              {attendanceStats.todayCount} {attendanceStats.todayCount === 1 ? "hoy" : "hoy"}
+            </small>
+          </div>
         </article>
       </section>
       </div>

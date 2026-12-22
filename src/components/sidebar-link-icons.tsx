@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { QrCode } from "lucide-react";
 
 import { Compass, People, Shield } from "./icons";
 import {
@@ -24,6 +25,7 @@ export type SidebarLinkIcon =
   | "message"
   | "partner"
   | "people"
+  | "qr"
   | "shield"
   | "summary"
   | "user"
@@ -39,6 +41,7 @@ export const sidebarLinkIcons: Record<SidebarLinkIcon, ComponentType<{ className
   message: SidebarMentoriaIcon,
   partner: SidebarPartnersIcon,
   people: People,
+  qr: QrCode,
   shield: Shield,
   summary: SidebarResumenIcon,
   user: SidebarPerfilIcon,
