@@ -9,15 +9,16 @@ import { authClient } from "@/modules/auth/client";
 
 const initialState = { pending: false };
 
-export function RegisterForm() {
+export function RegisterForm({ returnTo = "/dashboard" }: { returnTo?: string }) {
   const router = useRouter();
   const [state, setState] = useState(initialState);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setState({ pending: true });
+    const safeReturnTo = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/dashboard";
     try {
-      const result = await authClient.signUp.email({ name: String(data.get("name")), email: String(data.get("email")), password: String(data.get("password")), callbackURL: "/dashboard" });
+      const result = await authClient.signUp.email({ name: String(data.get("name")), email: String(data.get("email")), password: String(data.get("password")), callbackURL: safeReturnTo });
       if (result.error) return toast.error(result.error.message ?? "No pudimos crear la cuenta. Revisa tus datos e intenta de nuevo.");
       toast.success("Cuenta creada. Revisa tu correo para verificarla.");
       router.push("/verifica-tu-correo");
