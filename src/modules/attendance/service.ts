@@ -1,10 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte } from "drizzle-orm";
 
 import { db } from "@/db";
-import { attendanceCheckIns, dailyAttendanceQr, roleAssignments, user } from "@/db/schema";
+import { attendanceCheckIns, branches, dailyAttendanceQr, roleAssignments, user } from "@/db/schema";
 import type { PlatformRole } from "@/modules/authorization/policy";
 import { requirePermission } from "@/modules/authorization/service";
+
+const ATTENDANCE_TIMEZONE = "America/Mexico_City";
+export const DEFAULT_BRANCH_SLUG = "utopia-elena-poniatowska-amor";
+export const DEFAULT_BRANCH_NAME = "UTOPÍA Elena Poniatowska Amor";
 
 export function canRecordAttendance(roles: readonly PlatformRole[]): boolean {
   const isPartnerOnly =
@@ -17,11 +21,9 @@ export function canRecordAttendance(roles: readonly PlatformRole[]): boolean {
   return !isPartnerOnly;
 }
 
-const ATTENDANCE_TIMEZONE = "America/Mexico_City";
-
-export function getTodayAttendanceDate(now = new Date()): string {
+export function getTodayAttendanceDate(now = new Date(), timeZone = ATTENDANCE_TIMEZONE): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: ATTENDANCE_TIMEZONE,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -41,19 +43,64 @@ export function formatAttendanceDateLabel(dateStr: string): string {
   }).format(date);
 }
 
+export async function listOrganizationBranches(organizationId: string) {
+  const rows = await db
+    .select()
+    .from(branches)
+    .where(and(eq(branches.organizationId, organizationId), eq(branches.isActive, true)))
+    .orderBy(asc(branches.createdAt));
+
+  if (rows.length > 0) return rows;
+
+  await db
+    .insert(branches)
+    .values({
+      organizationId,
+      slug: DEFAULT_BRANCH_SLUG,
+      name: DEFAULT_BRANCH_NAME,
+      timezone: ATTENDANCE_TIMEZONE,
+      isActive: true,
+    })
+    .onConflictDoNothing({
+      target: [branches.organizationId, branches.slug],
+    });
+
+  return db
+    .select()
+    .from(branches)
+    .where(and(eq(branches.organizationId, organizationId), eq(branches.isActive, true)))
+    .orderBy(asc(branches.createdAt));
+}
+
+export async function resolveBranch(organizationId: string, branchSlug?: string) {
+  const all = await listOrganizationBranches(organizationId);
+  if (branchSlug) {
+    const match = all.find((branch) => branch.slug === branchSlug);
+    if (match) return match;
+  }
+  const defaultBranch = all.find((branch) => branch.slug === DEFAULT_BRANCH_SLUG);
+  const resolved = defaultBranch ?? all[0];
+  if (!resolved) {
+    throw new Error("No se encontró ninguna sucursal activa para la organización.");
+  }
+  return resolved;
+}
+
 export async function getOrCreateDailyAttendanceQr(
   organizationId: string,
   actorUserId: string,
+  branchId: string,
+  timeZone = ATTENDANCE_TIMEZONE,
 ) {
   await requirePermission(actorUserId, organizationId, "role:manage");
-  const attendanceDate = getTodayAttendanceDate();
+  const attendanceDate = getTodayAttendanceDate(new Date(), timeZone);
 
   const [existing] = await db
     .select()
     .from(dailyAttendanceQr)
     .where(
       and(
-        eq(dailyAttendanceQr.organizationId, organizationId),
+        eq(dailyAttendanceQr.branchId, branchId),
         eq(dailyAttendanceQr.attendanceDate, attendanceDate),
       ),
     )
@@ -67,12 +114,13 @@ export async function getOrCreateDailyAttendanceQr(
     .insert(dailyAttendanceQr)
     .values({
       organizationId,
+      branchId,
       attendanceDate,
       token,
       createdByUserId: actorUserId,
     })
     .onConflictDoNothing({
-      target: [dailyAttendanceQr.organizationId, dailyAttendanceQr.attendanceDate],
+      target: [dailyAttendanceQr.branchId, dailyAttendanceQr.attendanceDate],
     });
 
   const [resolved] = await db
@@ -80,7 +128,7 @@ export async function getOrCreateDailyAttendanceQr(
     .from(dailyAttendanceQr)
     .where(
       and(
-        eq(dailyAttendanceQr.organizationId, organizationId),
+        eq(dailyAttendanceQr.branchId, branchId),
         eq(dailyAttendanceQr.attendanceDate, attendanceDate),
       ),
     )
@@ -112,6 +160,7 @@ export type AttendanceCheckInResult =
       alreadyCheckedIn: boolean;
       checkedInAt: Date;
       attendanceDate: string;
+      branchName: string;
     }
   | {
       ok: false;
@@ -131,17 +180,20 @@ export async function recordAttendanceByToken(
   }
 
   const [qr] = await db
-    .select()
+    .select({
+      id: dailyAttendanceQr.id,
+      organizationId: dailyAttendanceQr.organizationId,
+      branchId: dailyAttendanceQr.branchId,
+      attendanceDate: dailyAttendanceQr.attendanceDate,
+      branchName: branches.name,
+      branchTimezone: branches.timezone,
+    })
     .from(dailyAttendanceQr)
-    .where(
-      and(
-        eq(dailyAttendanceQr.token, token),
-        eq(dailyAttendanceQr.attendanceDate, attendanceDate),
-      ),
-    )
+    .innerJoin(branches, eq(dailyAttendanceQr.branchId, branches.id))
+    .where(eq(dailyAttendanceQr.token, token))
     .limit(1);
 
-  if (!qr) {
+  if (!qr || qr.attendanceDate !== getTodayAttendanceDate(new Date(), qr.branchTimezone)) {
     return { ok: false, reason: "invalid_or_expired", attendanceDate };
   }
 
@@ -156,7 +208,7 @@ export async function recordAttendanceByToken(
     );
 
   if (!canRecordAttendance(userRoles.map((r) => r.role))) {
-    return { ok: false, reason: "forbidden", attendanceDate };
+    return { ok: false, reason: "forbidden", attendanceDate: qr.attendanceDate };
   }
 
   const [existing] = await db
@@ -167,8 +219,8 @@ export async function recordAttendanceByToken(
     .from(attendanceCheckIns)
     .where(
       and(
-        eq(attendanceCheckIns.organizationId, qr.organizationId),
-        eq(attendanceCheckIns.attendanceDate, attendanceDate),
+        eq(attendanceCheckIns.branchId, qr.branchId),
+        eq(attendanceCheckIns.attendanceDate, qr.attendanceDate),
         eq(attendanceCheckIns.userId, userId),
       ),
     )
@@ -179,7 +231,8 @@ export async function recordAttendanceByToken(
       ok: true,
       alreadyCheckedIn: true,
       checkedInAt: existing.checkedInAt,
-      attendanceDate,
+      attendanceDate: qr.attendanceDate,
+      branchName: qr.branchName,
     };
   }
 
@@ -187,13 +240,14 @@ export async function recordAttendanceByToken(
     .insert(attendanceCheckIns)
     .values({
       organizationId: qr.organizationId,
-      attendanceDate,
+      branchId: qr.branchId,
+      attendanceDate: qr.attendanceDate,
       qrId: qr.id,
       userId,
     })
     .onConflictDoNothing({
       target: [
-        attendanceCheckIns.organizationId,
+        attendanceCheckIns.branchId,
         attendanceCheckIns.attendanceDate,
         attendanceCheckIns.userId,
       ],
@@ -205,7 +259,8 @@ export async function recordAttendanceByToken(
       ok: true,
       alreadyCheckedIn: false,
       checkedInAt: inserted.checkedInAt,
-      attendanceDate,
+      attendanceDate: qr.attendanceDate,
+      branchName: qr.branchName,
     };
   }
 
@@ -214,8 +269,8 @@ export async function recordAttendanceByToken(
     .from(attendanceCheckIns)
     .where(
       and(
-        eq(attendanceCheckIns.organizationId, qr.organizationId),
-        eq(attendanceCheckIns.attendanceDate, attendanceDate),
+        eq(attendanceCheckIns.branchId, qr.branchId),
+        eq(attendanceCheckIns.attendanceDate, qr.attendanceDate),
         eq(attendanceCheckIns.userId, userId),
       ),
     )
@@ -225,7 +280,8 @@ export async function recordAttendanceByToken(
     ok: true,
     alreadyCheckedIn: true,
     checkedInAt: fallback?.checkedInAt ?? new Date(),
-    attendanceDate,
+    attendanceDate: qr.attendanceDate,
+    branchName: qr.branchName,
   };
 }
 
@@ -236,8 +292,10 @@ export async function getTodayCheckInForUser(organizationId: string, userId: str
       id: attendanceCheckIns.id,
       checkedInAt: attendanceCheckIns.checkedInAt,
       attendanceDate: attendanceCheckIns.attendanceDate,
+      branchName: branches.name,
     })
     .from(attendanceCheckIns)
+    .innerJoin(branches, eq(attendanceCheckIns.branchId, branches.id))
     .where(
       and(
         eq(attendanceCheckIns.organizationId, organizationId),
@@ -245,29 +303,35 @@ export async function getTodayCheckInForUser(organizationId: string, userId: str
         eq(attendanceCheckIns.userId, userId),
       ),
     )
+    .orderBy(desc(attendanceCheckIns.checkedInAt))
     .limit(1);
 
   return row ?? null;
 }
 
-export async function listTodayCheckIns(organizationId: string) {
+export async function listTodayCheckIns(organizationId: string, branchId?: string) {
   const attendanceDate = getTodayAttendanceDate();
+  const conditions = [
+    eq(attendanceCheckIns.organizationId, organizationId),
+    eq(attendanceCheckIns.attendanceDate, attendanceDate),
+  ];
+  if (branchId) {
+    conditions.push(eq(attendanceCheckIns.branchId, branchId));
+  }
+
   return db
     .select({
       id: attendanceCheckIns.id,
       userId: user.id,
       name: user.name,
       email: user.email,
+      branchName: branches.name,
       checkedInAt: attendanceCheckIns.checkedInAt,
     })
     .from(attendanceCheckIns)
     .innerJoin(user, eq(attendanceCheckIns.userId, user.id))
-    .where(
-      and(
-        eq(attendanceCheckIns.organizationId, organizationId),
-        eq(attendanceCheckIns.attendanceDate, attendanceDate),
-      ),
-    )
+    .innerJoin(branches, eq(attendanceCheckIns.branchId, branches.id))
+    .where(and(...conditions))
     .orderBy(desc(attendanceCheckIns.checkedInAt));
 }
 
@@ -279,11 +343,13 @@ export async function listRecentCheckIns(organizationId: string, days = 30) {
     .select({
       attendanceDate: attendanceCheckIns.attendanceDate,
       checkedInAt: attendanceCheckIns.checkedInAt,
+      branchName: branches.name,
       name: user.name,
       email: user.email,
     })
     .from(attendanceCheckIns)
     .innerJoin(user, eq(attendanceCheckIns.userId, user.id))
+    .innerJoin(branches, eq(attendanceCheckIns.branchId, branches.id))
     .where(
       and(
         eq(attendanceCheckIns.organizationId, organizationId),

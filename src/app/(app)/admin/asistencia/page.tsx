@@ -9,6 +9,7 @@ import {
   formatAttendanceDateLabel,
   getOrCreateDailyAttendanceQr,
   listTodayCheckIns,
+  resolveBranch,
 } from "@/modules/attendance/service";
 import { getCurrentSession } from "@/modules/auth/session";
 import { requirePermission } from "@/modules/authorization/service";
@@ -28,16 +29,23 @@ async function resolveAppOrigin(): Promise<string> {
   return getEnvironment().BETTER_AUTH_URL.replace(/\/$/, "");
 }
 
-export default async function AdminAttendancePage() {
+export default async function AdminAttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sucursal?: string }>;
+}) {
   const session = await getCurrentSession();
   if (!session) redirect("/iniciar-sesion");
 
   const organizationId = await resolveDefaultOrganizationId();
   await requirePermission(session.user.id, organizationId, "role:manage");
 
+  const query = await searchParams;
+  const branch = await resolveBranch(organizationId, query.sucursal);
+
   const [dailyQr, checkIns, origin] = await Promise.all([
-    getOrCreateDailyAttendanceQr(organizationId, session.user.id),
-    listTodayCheckIns(organizationId),
+    getOrCreateDailyAttendanceQr(organizationId, session.user.id, branch.id, branch.timezone),
+    listTodayCheckIns(organizationId, branch.id),
     resolveAppOrigin(),
   ]);
 
@@ -58,10 +66,10 @@ export default async function AdminAttendancePage() {
     <div className="app-content app-content--wide attendance-admin">
       <header className="admin-overview__header">
         <div className="admin-overview__intro">
-          <p className="eyebrow">Administración</p>
+          <p className="eyebrow">Administración · {branch.name}</p>
           <h1>Asistencia del día</h1>
           <p className="lede">
-            Código QR único para todo el día ({dateLabel}). Cualquier administrador ve este mismo código.
+            Código QR único para todo el día ({dateLabel}) en {branch.name}. Cualquier administrador ve este mismo código.
           </p>
         </div>
         <div className="admin-overview__actions">

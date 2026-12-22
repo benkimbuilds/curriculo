@@ -27,11 +27,12 @@ export async function GET() {
   await requirePermission(session.user.id, organizationId, "role:manage");
 
   const rows = await listRecentCheckIns(organizationId, 30);
-  const header = "Fecha,Hora,Nombre,Correo";
+  const header = "Fecha,Hora,Sucursal,Nombre,Correo";
   const lines = rows.map((row) =>
     [
       escapeCsv(row.attendanceDate),
       escapeCsv(timeFormatter.format(row.checkedInAt)),
+      escapeCsv(row.branchName),
       escapeCsv(row.name),
       escapeCsv(row.email),
     ].join(","),

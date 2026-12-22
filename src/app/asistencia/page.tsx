@@ -41,7 +41,7 @@ export default async function AttendanceCheckInPage({
 
   const existingCheckIn =
     tokenResult && tokenResult.ok
-      ? { checkedInAt: tokenResult.checkedInAt }
+      ? { checkedInAt: tokenResult.checkedInAt, branchName: tokenResult.branchName }
       : await getTodayCheckInForUser(organizationId, session.user.id);
 
   return (
@@ -85,7 +85,7 @@ export default async function AttendanceCheckInPage({
                     : "Ya registraste tu asistencia de hoy"}
                 </h2>
                 <p>
-                  Registrada a las{" "}
+                  Registrada en <strong>{existingCheckIn.branchName}</strong> a las{" "}
                   <strong>{timeFormatter.format(existingCheckIn.checkedInAt)}</strong> ({dateLabel}).
                 </p>
               </div>
