@@ -1,5 +1,6 @@
 "use client";
 
+import jsQR from "jsqr";
 import { Camera, CheckCircle2, QrCode, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -81,13 +82,11 @@ export function AttendanceQrScanner() {
 
   async function startCamera() {
     setError(null);
-    const DetectorCtor = (globalThis as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
-      .BarcodeDetector;
 
-    if (!navigator.mediaDevices?.getUserMedia || !DetectorCtor) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setCameraSupported(false);
       setError(
-        "Tu navegador no soporta escaneo directo aquí. Puedes escanear el QR con la cámara normal de tu celular o pegar el enlace abajo.",
+        "No pudimos abrir la cámara en este navegador. Escanea el QR con la cámara normal de tu celular o pega el enlace abajo.",
       );
       return;
     }
@@ -100,7 +99,33 @@ export function AttendanceQrScanner() {
       streamRef.current = stream;
       setScanning(true);
 
-      const detector = new DetectorCtor({ formats: ["qr_code"] });
+      const DetectorCtor = (globalThis as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
+        .BarcodeDetector;
+      const detector = DetectorCtor ? new DetectorCtor({ formats: ["qr_code"] }) : null;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      const detectQrFromVideo = async (video: HTMLVideoElement): Promise<string | null> => {
+        if (detector) {
+          try {
+            const codes = await detector.detect(video);
+            if (codes[0]?.rawValue) return codes[0].rawValue;
+          } catch {
+            // Fall through to jsQR
+          }
+        }
+        if (ctx && video.videoWidth > 0 && video.videoHeight > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: "dontInvert",
+          });
+          if (decoded?.data) return decoded.data;
+        }
+        return null;
+      };
 
       const attachAndScan = () => {
         const video = videoRef.current;
@@ -116,16 +141,11 @@ export function AttendanceQrScanner() {
         const tick = async () => {
           if (!streamRef.current || !videoRef.current) return;
           if (videoRef.current.readyState >= 2) {
-            try {
-              const codes = await detector.detect(videoRef.current);
-              const raw = codes[0]?.rawValue;
-              if (raw) {
-                stopCamera();
-                await submitToken(raw);
-                return;
-              }
-            } catch {
-              // Ignore single-frame detection errors
+            const raw = await detectQrFromVideo(videoRef.current);
+            if (raw) {
+              stopCamera();
+              await submitToken(raw);
+              return;
             }
           }
           rafRef.current = requestAnimationFrame(tick);
