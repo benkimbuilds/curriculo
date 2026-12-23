@@ -19,7 +19,15 @@ import { createEventProposalAction, type EventActionState } from "../actions";
 
 const initialState: EventActionState = { status: "idle", message: "" };
 
-export function ProposalForm({ initialKind, todayKey }: { initialKind: EventKind; todayKey: string }) {
+export function ProposalForm({
+  branches,
+  initialKind,
+  todayKey,
+}: {
+  branches: readonly { slug: string; name: string }[];
+  initialKind: EventKind;
+  todayKey: string;
+}) {
   const [state, formAction, pending] = useActionState(createEventProposalAction, initialState);
   const [kind, setKind] = useState<EventKind>(initialKind);
   const definition = getEventKind(kind)!;
@@ -72,6 +80,17 @@ export function ProposalForm({ initialKind, todayKey }: { initialKind: EventKind
             <p>{definition.examples}</p>
           </div>
         </header>
+        <div className="proposal-form__field">
+          <span className="proposal-form__field-label">Sede</span>
+          <FilterSelect
+            className="proposal-form__select"
+            defaultValue={branches[0]?.slug ?? ""}
+            label="Sede"
+            name="branchSlug"
+            options={branches.map((branch) => ({ value: branch.slug, label: branch.name }))}
+            required
+          />
+        </div>
         <label>
           Nombre del evento
           <input maxLength={140} minLength={5} name="title" placeholder="Noche de demos de la cohorte" required />

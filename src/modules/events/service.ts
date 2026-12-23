@@ -114,7 +114,7 @@ export async function createEventProposal(
   input: ParsedEventProposal,
 ): Promise<string> {
   await requirePermission(userId, organizationId, "event:propose");
-  const branch = await resolveBranch(organizationId);
+  const branch = await resolveBranch(organizationId, input.branchSlug);
   const now = new Date();
 
   return db.transaction(async (tx) => {

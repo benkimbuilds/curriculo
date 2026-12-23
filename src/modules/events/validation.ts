@@ -15,6 +15,7 @@ import {
 export type ProposedSlot = { startsAt: Date; endsAt: Date };
 
 export type ParsedEventProposal = {
+  branchSlug?: string;
   kind: EventKind;
   title: string;
   summary: string;
@@ -155,9 +156,12 @@ export function parseEventProposal(formData: FormData, now = new Date()): Valida
   const slots = parseProposedSlots(formData, kind, now);
   if (!slots.ok) return slots;
 
+  const branchSlug = text(formData, "branchSlug") || undefined;
+
   return {
     ok: true,
     value: {
+      branchSlug,
       kind: kind.kind,
       title,
       summary,

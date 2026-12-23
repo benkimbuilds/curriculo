@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { BackLink } from "@/components/back-link";
+import { listOrganizationBranches } from "@/modules/attendance/service";
 import { getCurrentSession } from "@/modules/auth/session";
+import { resolveDefaultOrganizationId } from "@/modules/community/db-community";
 import { getEventKind, toZonedDateKey } from "@/modules/events/catalog";
 
 import { ProposalForm } from "./proposal-form";
@@ -13,7 +15,8 @@ export default async function NewEventProposalPage({
 }) {
   const session = await getCurrentSession();
   if (!session) redirect("/iniciar-sesion");
-  const query = await searchParams;
+  const [query, organizationId] = await Promise.all([searchParams, resolveDefaultOrganizationId()]);
+  const branches = await listOrganizationBranches(organizationId);
   const initialKind = getEventKind(query.tipo)?.kind ?? "puntada";
 
   return (
@@ -27,7 +30,11 @@ export default async function NewEventProposalPage({
         </p>
       </header>
       {session.user.emailVerified ? (
-        <ProposalForm initialKind={initialKind} todayKey={toZonedDateKey(new Date())} />
+        <ProposalForm
+          branches={branches.map((branch) => ({ slug: branch.slug, name: branch.name }))}
+          initialKind={initialKind}
+          todayKey={toZonedDateKey(new Date())}
+        />
       ) : (
         <section className="panel">
           <h2>Verifica tu correo primero</h2>
