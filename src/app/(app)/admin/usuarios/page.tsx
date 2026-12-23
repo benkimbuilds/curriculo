@@ -25,6 +25,7 @@ import { UserQuickActions } from "./user-quick-actions";
 const roleLabels: Record<PlatformRole, string> = {
   student: "Estudiante",
   instructor: "Mentor",
+  staff: "Staff",
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",

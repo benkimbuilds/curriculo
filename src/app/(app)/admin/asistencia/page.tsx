@@ -43,7 +43,7 @@ export default async function AdminAttendancePage({
   if (!session) redirect("/iniciar-sesion");
 
   const organizationId = await resolveDefaultOrganizationId();
-  await requirePermission(session.user.id, organizationId, "role:manage");
+  await requirePermission(session.user.id, organizationId, "attendance:manage");
 
   const query = await searchParams;
   const branch = await resolveBranch(organizationId, query.sucursal);

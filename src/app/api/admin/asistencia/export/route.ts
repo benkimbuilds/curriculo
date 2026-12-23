@@ -24,7 +24,7 @@ export async function GET() {
   }
 
   const organizationId = await resolveDefaultOrganizationId();
-  await requirePermission(session.user.id, organizationId, "role:manage");
+  await requirePermission(session.user.id, organizationId, "attendance:manage");
 
   const rows = await listRecentCheckIns(organizationId, 30);
   const header = "Fecha,Hora,Sucursal,Nombre,Correo";

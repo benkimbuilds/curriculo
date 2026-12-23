@@ -11,6 +11,7 @@ const initialState: UserRoleActionState = { status: "idle", message: "" };
 const roleMeta = {
   student: { label: "Estudiante", detail: "Acceso al programa, lecciones y comunidad" },
   instructor: { label: "Mentor", detail: "Seguimiento de cohortes, mentoría y moderación" },
+  staff: { label: "Staff", detail: "Asistencia, moderación y gestión de encuentros" },
   curriculum_editor: { label: "Edición curricular", detail: "Auditoría y control editorial del currículo" },
   administrator: { label: "Administración", detail: "Gestión de usuarios, roles y operación" },
   developer_administrator: {

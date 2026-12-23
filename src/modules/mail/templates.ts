@@ -404,6 +404,7 @@ export const WELCOME_ROLE_HIERARCHY = [
   "developer_administrator",
   "administrator",
   "instructor",
+  "staff",
   "curriculum_editor",
   "partner_developer",
   "student",
@@ -451,6 +452,16 @@ const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
     subject: "Tu cuenta de mentor en Iquiti está lista",
     footerLabel: "Mentoría",
     ctaLabel: "Ir a mentoría",
+  },
+  staff: {
+    eyebrow: "Iquiti · Staff",
+    title: "Bienvenido al equipo de staff",
+    greeting: (safeFirstName) =>
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">staff</strong> en Iquiti Comunidad.`,
+    nextStep: "Inicia sesión para gestionar asistencia, moderación y encuentros de la comunidad.",
+    subject: "Tu cuenta de staff en Iquiti está lista",
+    footerLabel: "Staff",
+    ctaLabel: "Ir a asistencia",
   },
   curriculum_editor: {
     eyebrow: "Iquiti · Currículo",

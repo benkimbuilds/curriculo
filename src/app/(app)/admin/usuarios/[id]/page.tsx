@@ -18,6 +18,7 @@ import { UserSecurityActions } from "../user-security-actions";
 const roleLabels = {
   student: "Estudiante",
   instructor: "Mentor",
+  staff: "Staff",
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",

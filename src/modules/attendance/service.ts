@@ -16,6 +16,7 @@ export function canRecordAttendance(roles: readonly PlatformRole[]): boolean {
     roles.includes("partner_developer") &&
     !roles.includes("student") &&
     !roles.includes("instructor") &&
+    !roles.includes("staff") &&
     !roles.includes("administrator") &&
     !roles.includes("developer_administrator") &&
     !roles.includes("curriculum_editor");
@@ -93,7 +94,7 @@ export async function getOrCreateDailyAttendanceQr(
   branchId: string,
   timeZone = ATTENDANCE_TIMEZONE,
 ) {
-  await requirePermission(actorUserId, organizationId, "role:manage");
+  await requirePermission(actorUserId, organizationId, "attendance:manage");
   const attendanceDate = getTodayAttendanceDate(new Date(), timeZone);
 
   const [existing] = await db
@@ -399,7 +400,7 @@ export async function searchUsersForAttendance(
   actorUserId: string,
   rawQuery: string,
 ) {
-  await requirePermission(actorUserId, organizationId, "role:manage");
+  await requirePermission(actorUserId, organizationId, "attendance:manage");
   const trimmed = rawQuery.trim();
   const pattern = trimmed ? `%${trimmed}%` : null;
 
@@ -430,7 +431,7 @@ export async function recordManualAttendance({
   attendanceDate: string;
   time: string | null;
 }) {
-  await requirePermission(actorUserId, organizationId, "role:manage");
+  await requirePermission(actorUserId, organizationId, "attendance:manage");
 
   const [targetUser] = await db
     .select({ id: user.id, name: user.name })
@@ -536,7 +537,7 @@ export async function updateAttendanceCheckIn({
   attendanceDate: string;
   time: string | null;
 }) {
-  await requirePermission(actorUserId, organizationId, "role:manage");
+  await requirePermission(actorUserId, organizationId, "attendance:manage");
 
   const [existing] = await db
     .select()
@@ -630,7 +631,7 @@ export async function deleteAttendanceCheckIn({
   actorUserId: string;
   checkInId: string;
 }) {
-  await requirePermission(actorUserId, organizationId, "role:manage");
+  await requirePermission(actorUserId, organizationId, "attendance:manage");
   await db
     .delete(attendanceCheckIns)
     .where(

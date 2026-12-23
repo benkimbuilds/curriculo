@@ -134,6 +134,13 @@
       "when": 1798006212954,
       "tag": "0018_lesson_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798051391238,
+      "tag": "0019_staff_role",
+      "breakpoints": true
     }
   ]
 }
