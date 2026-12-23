@@ -22,6 +22,7 @@ export function resolveOpenPhase(state: {
 
 const teamRoles: readonly PlatformRole[] = [
   "instructor",
+  "staff",
   "administrator",
   "developer_administrator",
   "curriculum_editor",

@@ -5,6 +5,7 @@ function isPartnerOnly(roles: readonly PlatformRole[]): boolean {
     roles.includes("partner_developer") &&
     !roles.includes("student") &&
     !roles.includes("instructor") &&
+    !roles.includes("staff") &&
     !roles.includes("administrator") &&
     !roles.includes("developer_administrator") &&
     !roles.includes("curriculum_editor")
@@ -27,6 +28,7 @@ export function getRoleHomeDestination(
     return { href: "/staff", label: "Equipo" };
   }
   if (roles.includes("instructor")) return { href: "/staff", label: "Equipo" };
+  if (roles.includes("staff")) return { href: "/admin/asistencia", label: "Asistencia" };
   if (roles.includes("curriculum_editor")) return { href: "/admin/curriculo", label: "Currículo" };
   if (roles.includes("partner_developer")) return { href: "/partner", label: "Integraciones" };
   // Sesión activa sin roles aún: el dashboard aprovisiona al estudiante.

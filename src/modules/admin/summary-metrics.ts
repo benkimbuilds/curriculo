@@ -9,6 +9,7 @@ import type { SkillLevelId, SkillResults } from "@/modules/skills/types";
 export const ROLE_LABELS = {
   student: "Estudiante",
   instructor: "Mentor",
+  staff: "Staff",
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",

@@ -10,6 +10,7 @@ const initialState: QuickUserActionState = { status: "idle", message: "" };
 const labels = {
   student: "Estudiante",
   instructor: "Mentor",
+  staff: "Staff",
   administrator: "Administración",
   curriculum_editor: "Edición curricular",
   developer_administrator: "Administración técnica",

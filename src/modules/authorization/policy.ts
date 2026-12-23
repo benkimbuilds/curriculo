@@ -14,6 +14,7 @@ export const permissions = [
   "intervention:manage",
   "mentoring:manage",
   "moderation:manage",
+  "attendance:manage",
   "role:manage",
   "system:diagnose",
   "partner:configure",
@@ -26,6 +27,7 @@ export type Permission = (typeof permissions)[number];
 export type PlatformRole =
   | "student"
   | "instructor"
+  | "staff"
   | "administrator"
   | "curriculum_editor"
   | "developer_administrator"
@@ -52,6 +54,13 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "moderation:manage",
     "event:propose",
   ]),
+  staff: new Set([
+    "attendance:manage",
+    "moderation:manage",
+    "event:manage",
+    "event:propose",
+    "gallery:read",
+  ]),
   administrator: new Set([
     "curriculum:read",
     "submission:evaluate",
@@ -62,6 +71,7 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "intervention:manage",
     "mentoring:manage",
     "moderation:manage",
+    "attendance:manage",
     "role:manage",
     "partner:configure",
     "partner:review",

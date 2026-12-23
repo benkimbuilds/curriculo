@@ -40,6 +40,8 @@ const studentLinks: SidebarLink[] = [
 const staffLinks: SidebarLink[] = [
   { href: "/staff", label: "Resumen", icon: "summary" },
   { href: "/staff/mentoria", label: "Mentoría", icon: "message" },
+  { href: "/admin/asistencia", label: "Asistencia", icon: "qr" },
+  { href: "/admin/encuentros", label: "Encuentros", icon: "calendar" },
   { href: "/staff/moderacion", label: "Moderación", icon: "shield" },
 ];
 
@@ -71,7 +73,7 @@ const learningLinks: SidebarLink[] = [
 
 const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = {
   "/admin": "role:manage",
-  "/admin/asistencia": "role:manage",
+  "/admin/asistencia": "attendance:manage",
   "/admin/encuentros": "event:manage",
   "/admin/curriculo": "curriculum:audit",
   "/admin/usuarios": "role:manage",
@@ -85,7 +87,7 @@ const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = 
 
 export function resolveShellRole(roles: readonly PlatformRole[]): ShellRole {
   if (roles.includes("developer_administrator") || roles.includes("administrator")) return "admin";
-  if (roles.includes("instructor")) return "staff";
+  if (roles.includes("instructor") || roles.includes("staff")) return "staff";
   if (roles.includes("curriculum_editor")) return "editor";
   if (roles.includes("student")) return "student";
   if (roles.includes("partner_developer")) return "partner";
@@ -143,7 +145,9 @@ export async function AppShell({ children, userName }: { children: ReactNode; us
     role === "student"
       ? "Estudiante"
       : role === "staff"
-        ? "Mentor"
+        ? roles.includes("instructor")
+          ? "Mentor"
+          : "Staff"
         : role === "editor"
           ? "Edición curricular"
           : role === "partner"

@@ -27,6 +27,7 @@ const timestamps = {
 export const platformRoleEnum = pgEnum("platform_role", [
   "student",
   "instructor",
+  "staff",
   "administrator",
   "curriculum_editor",
   "developer_administrator",

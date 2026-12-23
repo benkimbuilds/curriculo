@@ -22,6 +22,7 @@ import { ApplicationError } from "@/shared/errors";
 const roleSchema = z.enum([
   "student",
   "instructor",
+  "staff",
   "administrator",
   "curriculum_editor",
   "developer_administrator",
