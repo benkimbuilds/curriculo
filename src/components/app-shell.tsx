@@ -47,6 +47,7 @@ const adminLinks: SidebarLink[] = [
   { href: "/admin", label: "Resumen", icon: "summary" },
   { href: "/admin/usuarios", label: "Usuarios", icon: "users" },
   { href: "/admin/asistencia", label: "Asistencia", icon: "qr" },
+  { href: "/admin/encuentros", label: "Encuentros", icon: "calendar" },
   { href: "/admin/partners", label: "Partners", icon: "partner" },
   { href: "/staff", label: "Cohortes", icon: "people" },
   { href: "/staff/mentoria", label: "Mentoría", icon: "message" },
@@ -71,6 +72,7 @@ const learningLinks: SidebarLink[] = [
 const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = {
   "/admin": "role:manage",
   "/admin/asistencia": "role:manage",
+  "/admin/encuentros": "event:manage",
   "/admin/curriculo": "curriculum:audit",
   "/admin/usuarios": "role:manage",
   "/admin/partners": "partner:review",

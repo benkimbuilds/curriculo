@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { QrCode } from "lucide-react";
+import { CalendarDays, QrCode } from "lucide-react";
 
 import { Compass, People, Shield } from "./icons";
 import {
@@ -17,6 +17,7 @@ import {
 
 export type SidebarLinkIcon =
   | "book"
+  | "calendar"
   | "compass"
   | "docs"
   | "folder"
@@ -33,6 +34,7 @@ export type SidebarLinkIcon =
 
 export const sidebarLinkIcons: Record<SidebarLinkIcon, ComponentType<{ className?: string }>> = {
   book: SidebarProgramaIcon,
+  calendar: CalendarDays,
   compass: Compass,
   docs: SidebarDocsIcon,
   folder: SidebarMisProyectosIcon,
