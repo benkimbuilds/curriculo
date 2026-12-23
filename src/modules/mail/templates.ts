@@ -357,6 +357,48 @@ export function eventProposalUpdateEmail(
   };
 }
 
+export function newEventProposalAdminEmail(
+  adminName: string,
+  proposerName: string,
+  eventTitle: string,
+  kindLabel: string,
+  branchName: string,
+  firstSlotLabel: string | null,
+  url: string,
+): MailTemplate {
+  const firstName = firstNameOf(adminName);
+  const innerHtml = [
+    bodyParagraph(`Hola, ${escapeHtml(firstName)}. ${escapeHtml(proposerName)} envió una nueva solicitud de encuentro.`),
+    bodyParagraph(
+      `Evento: <strong style="color:#000000; font-weight:600;">${escapeHtml(eventTitle)}</strong> (${escapeHtml(kindLabel)} · ${escapeHtml(branchName)}).`,
+    ),
+    firstSlotLabel ? bodyParagraph(`Primera fecha propuesta: ${escapeHtml(firstSlotLabel)}.`) : "",
+    bodyParagraph("Revísala en el panel de administración para aprobarla, pedir ajustes o responder.", true),
+  ].join("");
+
+  return {
+    subject: `Nueva solicitud de encuentro — ${eventTitle}`,
+    text: [
+      `Hola, ${firstName}. ${proposerName} envió una nueva solicitud de encuentro.`,
+      "",
+      `Evento: ${eventTitle} (${kindLabel} · ${branchName})`,
+      ...(firstSlotLabel ? [`Primera fecha propuesta: ${firstSlotLabel}`] : []),
+      "",
+      "Revísala aquí:",
+      url,
+      "",
+      "iquiti.mx",
+    ].join("\n"),
+    html: renderTransactionalEmailLayout({
+      eyebrow: "Encuentros Iquiti · Admin",
+      title: "Nueva solicitud de encuentro",
+      innerHtml,
+      ctaHtml: primaryCta(url, "Revisar propuesta"),
+      footerRightLabel: "Solicitud de encuentro",
+    }),
+  };
+}
+
 /** Mayor → menor. Si el alta trae varios roles, el correo usa el de más jerarquía. */
 export const WELCOME_ROLE_HIERARCHY = [
   "developer_administrator",

@@ -6,7 +6,11 @@ import { resolveBranch } from "@/modules/attendance/service";
 import { recordAuditEvent } from "@/modules/audit/service";
 import { requirePermission } from "@/modules/authorization/service";
 import { enqueueMail } from "@/modules/mail/outbox";
-import { eventProposalUpdateEmail, type EventProposalEmailUpdate } from "@/modules/mail/templates";
+import {
+  eventProposalUpdateEmail,
+  newEventProposalAdminEmail,
+  type EventProposalEmailUpdate,
+} from "@/modules/mail/templates";
 import { getEnvironment } from "@/shared/env";
 import { ResourceNotFoundError } from "@/shared/errors";
 
@@ -44,6 +48,17 @@ export type ProposalDetail = ProposalRow & {
 function proposalUrl(proposalId: string): string {
   const base = getEnvironment().BETTER_AUTH_URL.replace(/\/$/, "");
   return `${base}/galeria/encuentros/${proposalId}`;
+}
+
+const EVENT_PROPOSAL_NOTIFICATION_RECIPIENTS = [
+  { name: "Laila Cruz", email: "lila280002@gmail.com" },
+  { name: "Isabel Robles", email: "isabelroobles@gmail.com" },
+  { name: "José Ángel", email: "joseangel.robotics@gmail.com" },
+] as const;
+
+function adminProposalUrl(proposalId: string): string {
+  const base = getEnvironment().BETTER_AUTH_URL.replace(/\/$/, "");
+  return `${base}/admin/encuentros/${proposalId}`;
 }
 
 async function loadProposalDetail(proposalId: string): Promise<ProposalDetail | null> {
@@ -152,6 +167,25 @@ export async function createEventProposal(
       subjectId: created.id,
       metadata: { kind: input.kind },
     });
+
+    const [proposer] = await tx.select({ name: user.name }).from(user).where(eq(user.id, userId));
+    const firstSlot = input.slots[0] ? formatEventSlot(input.slots[0].startsAt, input.slots[0].endsAt) : null;
+    const firstSlotLabel = firstSlot ? `${firstSlot.date} · ${firstSlot.time}` : null;
+    const reviewUrl = adminProposalUrl(created.id);
+    const kindLabel = kindName(input.kind);
+    for (const recipient of EVENT_PROPOSAL_NOTIFICATION_RECIPIENTS) {
+      const mail = newEventProposalAdminEmail(
+        recipient.name,
+        proposer?.name ?? "Una persona de la comunidad",
+        input.title,
+        kindLabel,
+        branch.name,
+        firstSlotLabel,
+        reviewUrl,
+      );
+      await enqueueMail({ kind: "event_proposal", to: recipient.email, ...mail }, tx);
+    }
+
     return created.id;
   });
 }
