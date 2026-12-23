@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 
-export function Logo({ inverse = false, label }: { inverse?: boolean; label?: string }) {
+export function Logo({ inverse = false, label = "Comunidad" }: { inverse?: boolean; label?: string }) {
   return (
     <Link
-      aria-label={label ? `Iquiti ${label}, inicio` : "Academia Iquiti, inicio"}
+      aria-label={`Iquiti ${label}, inicio`}
       className={`logo ${inverse ? "logo--inverse" : ""}`}
       href="/"
     >
@@ -15,7 +15,7 @@ export function Logo({ inverse = false, label }: { inverse?: boolean; label?: st
         src="/brand/iquiti/logotipo-Iquiti.svg"
         width={800}
       />
-      <small>{label ?? "Academia"}</small>
+      <small>{label}</small>
     </Link>
   );
 }
