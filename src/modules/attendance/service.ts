@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, gte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { attendanceCheckIns, branches, dailyAttendanceQr, roleAssignments, user } from "@/db/schema";
 import type { PlatformRole } from "@/modules/authorization/policy";
 import { requirePermission } from "@/modules/authorization/service";
+import { zonedDateTimeToUtc } from "@/modules/events/catalog";
 
 const ATTENDANCE_TIMEZONE = "America/Mexico_City";
 export const DEFAULT_BRANCH_SLUG = "utopia-elena-poniatowska-amor";
@@ -309,8 +310,8 @@ export async function getTodayCheckInForUser(organizationId: string, userId: str
   return row ?? null;
 }
 
-export async function listTodayCheckIns(organizationId: string, branchId?: string) {
-  const attendanceDate = getTodayAttendanceDate();
+export async function listTodayCheckIns(organizationId: string, branchId?: string, date?: string) {
+  const attendanceDate = date ?? getTodayAttendanceDate();
   const conditions = [
     eq(attendanceCheckIns.organizationId, organizationId),
     eq(attendanceCheckIns.attendanceDate, attendanceDate),
@@ -391,4 +392,251 @@ export async function getAttendanceStats(
     todayCount: Number(todayRow?.total ?? 0),
     weekCount: Number(weekRow?.total ?? 0),
   };
+}
+
+export async function searchUsersForAttendance(
+  organizationId: string,
+  actorUserId: string,
+  rawQuery: string,
+) {
+  await requirePermission(actorUserId, organizationId, "role:manage");
+  const trimmed = rawQuery.trim();
+  const pattern = trimmed ? `%${trimmed}%` : null;
+
+  return db
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    })
+    .from(user)
+    .where(pattern ? or(ilike(user.name, pattern), ilike(user.email, pattern)) : undefined)
+    .orderBy(asc(user.name))
+    .limit(10);
+}
+
+export async function recordManualAttendance({
+  organizationId,
+  actorUserId,
+  branchId,
+  targetUserId,
+  attendanceDate,
+  time,
+}: {
+  organizationId: string;
+  actorUserId: string;
+  branchId: string;
+  targetUserId: string;
+  attendanceDate: string;
+  time: string | null;
+}) {
+  await requirePermission(actorUserId, organizationId, "role:manage");
+
+  const [targetUser] = await db
+    .select({ id: user.id, name: user.name })
+    .from(user)
+    .where(eq(user.id, targetUserId))
+    .limit(1);
+
+  if (!targetUser) {
+    throw new Error("No se encontró a la persona seleccionada.");
+  }
+
+  let [qr] = await db
+    .select()
+    .from(dailyAttendanceQr)
+    .where(
+      and(
+        eq(dailyAttendanceQr.branchId, branchId),
+        eq(dailyAttendanceQr.attendanceDate, attendanceDate),
+      ),
+    )
+    .limit(1);
+
+  if (!qr) {
+    const token = randomBytes(24).toString("base64url");
+    await db
+      .insert(dailyAttendanceQr)
+      .values({
+        organizationId,
+        branchId,
+        attendanceDate,
+        token,
+        createdByUserId: actorUserId,
+      })
+      .onConflictDoNothing({
+        target: [dailyAttendanceQr.branchId, dailyAttendanceQr.attendanceDate],
+      });
+
+    [qr] = await db
+      .select()
+      .from(dailyAttendanceQr)
+      .where(
+        and(
+          eq(dailyAttendanceQr.branchId, branchId),
+          eq(dailyAttendanceQr.attendanceDate, attendanceDate),
+        ),
+      )
+      .limit(1);
+  }
+
+  if (!qr) {
+    throw new Error("No se pudo preparar el registro de asistencia para esa fecha.");
+  }
+
+  const todayDate = getTodayAttendanceDate();
+  const checkedInAt = time
+    ? zonedDateTimeToUtc(attendanceDate, time)
+    : attendanceDate === todayDate
+      ? new Date()
+      : zonedDateTimeToUtc(attendanceDate, "12:00");
+
+  const [existing] = await db
+    .select({ id: attendanceCheckIns.id })
+    .from(attendanceCheckIns)
+    .where(
+      and(
+        eq(attendanceCheckIns.branchId, branchId),
+        eq(attendanceCheckIns.attendanceDate, attendanceDate),
+        eq(attendanceCheckIns.userId, targetUserId),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(attendanceCheckIns)
+      .set({ checkedInAt })
+      .where(eq(attendanceCheckIns.id, existing.id));
+    return { userName: targetUser.name, alreadyRecorded: true };
+  }
+
+  await db.insert(attendanceCheckIns).values({
+    organizationId,
+    branchId,
+    attendanceDate,
+    qrId: qr.id,
+    userId: targetUserId,
+    checkedInAt,
+  });
+
+  return { userName: targetUser.name, alreadyRecorded: false };
+}
+
+export async function updateAttendanceCheckIn({
+  organizationId,
+  actorUserId,
+  checkInId,
+  attendanceDate,
+  time,
+}: {
+  organizationId: string;
+  actorUserId: string;
+  checkInId: string;
+  attendanceDate: string;
+  time: string | null;
+}) {
+  await requirePermission(actorUserId, organizationId, "role:manage");
+
+  const [existing] = await db
+    .select()
+    .from(attendanceCheckIns)
+    .where(
+      and(
+        eq(attendanceCheckIns.id, checkInId),
+        eq(attendanceCheckIns.organizationId, organizationId),
+      ),
+    )
+    .limit(1);
+
+  if (!existing) {
+    throw new Error("No se encontró el registro de asistencia.");
+  }
+
+  let qrId = existing.qrId;
+  if (attendanceDate !== existing.attendanceDate) {
+    const [conflict] = await db
+      .select({ id: attendanceCheckIns.id })
+      .from(attendanceCheckIns)
+      .where(
+        and(
+          eq(attendanceCheckIns.branchId, existing.branchId),
+          eq(attendanceCheckIns.attendanceDate, attendanceDate),
+          eq(attendanceCheckIns.userId, existing.userId),
+        ),
+      )
+      .limit(1);
+    if (conflict) {
+      throw new Error("Esta persona ya tiene una asistencia registrada en esa fecha.");
+    }
+
+    let [qr] = await db
+      .select()
+      .from(dailyAttendanceQr)
+      .where(
+        and(
+          eq(dailyAttendanceQr.branchId, existing.branchId),
+          eq(dailyAttendanceQr.attendanceDate, attendanceDate),
+        ),
+      )
+      .limit(1);
+
+    if (!qr) {
+      const token = randomBytes(24).toString("base64url");
+      await db
+        .insert(dailyAttendanceQr)
+        .values({
+          organizationId,
+          branchId: existing.branchId,
+          attendanceDate,
+          token,
+          createdByUserId: actorUserId,
+        })
+        .onConflictDoNothing({
+          target: [dailyAttendanceQr.branchId, dailyAttendanceQr.attendanceDate],
+        });
+
+      [qr] = await db
+        .select()
+        .from(dailyAttendanceQr)
+        .where(
+          and(
+            eq(dailyAttendanceQr.branchId, existing.branchId),
+            eq(dailyAttendanceQr.attendanceDate, attendanceDate),
+          ),
+        )
+        .limit(1);
+    }
+    if (!qr) throw new Error("No se pudo preparar el registro para esa fecha.");
+    qrId = qr.id;
+  }
+
+  const checkedInAt = time
+    ? zonedDateTimeToUtc(attendanceDate, time)
+    : zonedDateTimeToUtc(attendanceDate, "12:00");
+
+  await db
+    .update(attendanceCheckIns)
+    .set({ attendanceDate, qrId, checkedInAt })
+    .where(eq(attendanceCheckIns.id, existing.id));
+}
+
+export async function deleteAttendanceCheckIn({
+  organizationId,
+  actorUserId,
+  checkInId,
+}: {
+  organizationId: string;
+  actorUserId: string;
+  checkInId: string;
+}) {
+  await requirePermission(actorUserId, organizationId, "role:manage");
+  await db
+    .delete(attendanceCheckIns)
+    .where(
+      and(
+        eq(attendanceCheckIns.id, checkInId),
+        eq(attendanceCheckIns.organizationId, organizationId),
+      ),
+    );
 }

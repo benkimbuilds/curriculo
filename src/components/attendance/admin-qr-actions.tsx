@@ -18,13 +18,13 @@ export function AdminQrActions({ checkInUrl }: { checkInUrl: string }) {
 
   return (
     <div className="attendance-qr__actions">
+      <button className="button button--primary" onClick={() => window.print()} type="button">
+        <Printer size={16} />
+        Imprimir QR
+      </button>
       <button className="button button--secondary" onClick={handleCopy} type="button">
         {copied ? <Check size={16} /> : <Copy size={16} />}
         {copied ? "Enlace copiado" : "Copiar enlace"}
-      </button>
-      <button className="button button--secondary" onClick={() => window.print()} type="button">
-        <Printer size={16} />
-        Imprimir QR
       </button>
     </div>
   );

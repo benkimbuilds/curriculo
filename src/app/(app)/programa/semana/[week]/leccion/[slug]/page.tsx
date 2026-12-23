@@ -1,8 +1,12 @@
+import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { ArrowLeft, ArrowRight, Check, Clock, ExternalLink } from "@/components/icons";
 import { LessonContent } from "@/components/lesson-content";
+import { LessonPins } from "@/components/lesson/lesson-pins";
+import { db } from "@/db";
+import { lessonPins } from "@/db/schema";
 import { listCurriculumWeeks, lessonHeadingId } from "@/modules/curriculum";
 import { getOdinDocument, listOdinDocuments, odinCourseTitles } from "@/modules/curriculum/odin";
 import { hasPermission } from "@/modules/authorization/policy";
@@ -41,6 +45,16 @@ export default async function LessonPage({ params, searchParams }: {
   const progress = context.lessonProgress.find(record => record.lessonId === lesson.id && record.contentVersion === week.contentVersion);
   const content = week.lessonBodies[lesson.id];
   const headings = content.blocks.filter(block => block.type === "heading").slice(0, 16);
+  const savedPins = await db
+    .select({
+      id: lessonPins.id,
+      quote: lessonPins.quote,
+      note: lessonPins.note,
+      createdAt: lessonPins.createdAt,
+    })
+    .from(lessonPins)
+    .where(and(eq(lessonPins.userId, context.user.id), eq(lessonPins.lessonId, lesson.id)))
+    .orderBy(desc(lessonPins.createdAt));
 
   return (
     <div className="lesson-page lesson-page--wide">
@@ -243,6 +257,14 @@ export default async function LessonPage({ params, searchParams }: {
             · CC BY-NC-SA 4.0
           </p>
         </article>
+
+        <LessonPins
+          initialPins={savedPins.map((pin) => ({
+            ...pin,
+            createdAt: pin.createdAt.toISOString(),
+          }))}
+          lessonId={lesson.id}
+        />
       </div>
     </div>
   );
