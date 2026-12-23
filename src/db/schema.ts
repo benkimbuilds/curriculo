@@ -1107,6 +1107,21 @@ export const eventProposalMessages = pgTable(
   ],
 );
 
+export const lessonPins = pgTable(
+  "lesson_pins",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lessonId: varchar("lesson_id", { length: 120 }).notNull(),
+    quote: text("quote").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("lesson_pins_user_lesson_idx").on(table.userId, table.lessonId)],
+);
+
 export const schema = {
   user,
   session,
@@ -1157,6 +1172,7 @@ export const schema = {
   eventProposals,
   eventProposalDates,
   eventProposalMessages,
+  lessonPins,
 };
 
 export type User = typeof user.$inferSelect;
