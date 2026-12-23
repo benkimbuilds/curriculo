@@ -244,7 +244,7 @@ function extractBrandColor(snapshot: Record<string, unknown>): string | null {
 }
 
 export function isSnapshotGalleryPublished(snapshot: Record<string, unknown>): boolean {
-  if (snapshot.isDemo === true) return true;
+  if (snapshot.isDemo === true) return false;
   return snapshot.galleryPublished === true;
 }
 
@@ -793,6 +793,7 @@ export async function listGalleryForViewer(
   });
   const moderation = await loadModerationByTarget(database, rows.map(({ id }) => id));
   const visibleRows = rows.filter((row) => {
+    if (row.snapshot.isDemo === true) return false;
     const entry = toGalleryEntry(row, moderation.get(row.id) ?? "visible");
     const decision = decideGalleryAccess(context.viewer, entry, context.flags);
     if (!decision.allowed) return false;
@@ -923,7 +924,7 @@ function isPublicShowcaseCandidate(
   if (moderationStatus !== "visible") return false;
   if (!row.ownerVerified) return false;
   if (row.profileVisible !== true || row.ownerIsMinor !== false) return false;
-  return galleryDisplayFromSnapshot(row.projectId, row.snapshot).isDemo;
+  return isSnapshotGalleryPublished(row.snapshot);
 }
 
 function mapListItem(
