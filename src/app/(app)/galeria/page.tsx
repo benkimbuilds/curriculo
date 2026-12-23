@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { CommunityTabs } from "@/components/events/community-tabs";
 import { GalleryProjectsSection } from "@/components/gallery/gallery-projects-section";
 import {
   filterGalleryEntries,
@@ -25,6 +26,7 @@ export default async function GalleryPage({
 
   return (
       <div className="app-content app-content--wide">
+        <CommunityTabs active="proyectos" />
         <GalleryActionToasts
           listOnly
           ownStarBlocked={query.estrella === "propia"}

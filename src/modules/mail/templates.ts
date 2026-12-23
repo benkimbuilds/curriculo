@@ -82,7 +82,7 @@ function renderTransactionalEmailLayout(options: TransactionalEmailLayoutOptions
                 <td width="1" bgcolor="${brand.line}" style="width:1px; height:18px; background-color:${brand.line}; font-size:0; line-height:0;">&nbsp;</td>
                 <td width="14" style="width:14px; font-size:0; line-height:0;">&nbsp;</td>
                 <td valign="middle" style="padding:0; font-family:${brand.sans}; font-size:13px; font-weight:650; color:${brand.muted}; letter-spacing:0.06em; text-transform:uppercase; line-height:1; white-space:nowrap;">
-                  Academia
+                  Comunidad
                 </td>
               </tr>
             </table>
@@ -201,7 +201,7 @@ export function welcomeEmail(name: string, url: string): MailTemplate {
       "iquiti.mx",
     ].join("\n"),
     html: renderTransactionalEmailLayout({
-      eyebrow: "Iquiti Academia",
+      eyebrow: "Iquiti Comunidad",
       title: "Te damos la bienvenida",
       innerHtml,
       ctaHtml: primaryCta(url, "Verificar correo"),
@@ -241,7 +241,7 @@ export function passwordResetEmail(name: string, url: string): MailTemplate {
       "iquiti.mx",
     ].join("\n"),
     html: renderTransactionalEmailLayout({
-      eyebrow: "Iquiti Academia",
+      eyebrow: "Iquiti Comunidad",
       title: "Restablece tu contraseña",
       innerHtml,
       ctaHtml: primaryCta(url, "Restablecer contraseña"),
@@ -276,11 +276,125 @@ export function cohortInvitationEmail(cohortName: string, signupUrl: string): Ma
       "iquiti.mx",
     ].join("\n"),
     html: renderTransactionalEmailLayout({
-      eyebrow: "Iquiti Academia",
+      eyebrow: "Iquiti Comunidad",
       title: "Te invitaron a una cohorte",
       innerHtml,
       ctaHtml: primaryCta(signupUrl, "Continuar registro"),
       footerRightLabel: "Invitación",
+    }),
+  };
+}
+
+export type EventProposalEmailUpdate =
+  | { type: "approved"; slotLabel: string }
+  | { type: "changes_requested" }
+  | { type: "rejected" }
+  | { type: "message" };
+
+const eventProposalEmailCopy: Record<EventProposalEmailUpdate["type"], { title: string; lead: string; footer: string }> = {
+  approved: {
+    title: "¡Tu encuentro fue aprobado!",
+    lead: "El equipo de Iquiti aprobó tu propuesta. Ya puedes empezar a difundirla.",
+    footer: "Encuentro aprobado",
+  },
+  changes_requested: {
+    title: "Tu propuesta necesita ajustes",
+    lead: "El equipo de Iquiti revisó tu propuesta y te pide algunos cambios antes de aprobarla.",
+    footer: "Ajustes solicitados",
+  },
+  rejected: {
+    title: "Tu propuesta no fue aprobada",
+    lead: "Esta vez no pudimos aprobar tu propuesta. Revisa el comentario del equipo; puedes volver a proponer cuando quieras.",
+    footer: "Propuesta revisada",
+  },
+  message: {
+    title: "Tienes un mensaje nuevo",
+    lead: "El equipo de Iquiti te escribió sobre tu propuesta de evento.",
+    footer: "Mensaje nuevo",
+  },
+};
+
+export function eventProposalUpdateEmail(
+  name: string,
+  eventTitle: string,
+  update: EventProposalEmailUpdate,
+  note: string | null,
+  url: string,
+): MailTemplate {
+  const copy = eventProposalEmailCopy[update.type];
+  const firstName = firstNameOf(name);
+  const slotLine = update.type === "approved" ? `Fecha confirmada: ${update.slotLabel}.` : null;
+
+  const innerHtml = [
+    bodyParagraph(`Hola, ${escapeHtml(firstName)}. ${escapeHtml(copy.lead)}`),
+    bodyParagraph(`Evento: <strong style="color:#000000; font-weight:600;">${escapeHtml(eventTitle)}</strong>.`),
+    slotLine ? bodyParagraph(escapeHtml(slotLine)) : "",
+    note ? bodyParagraph(`“${escapeHtml(note)}”`) : "",
+    bodyParagraph("Responde y da seguimiento desde la plataforma.", true),
+  ].join("");
+
+  return {
+    subject: `${copy.title} — ${eventTitle}`,
+    text: [
+      `Hola, ${firstName}. ${copy.lead}`,
+      "",
+      `Evento: ${eventTitle}`,
+      ...(slotLine ? [slotLine] : []),
+      ...(note ? ["", note] : []),
+      "",
+      "Da seguimiento aquí:",
+      url,
+      "",
+      "iquiti.mx",
+    ].join("\n"),
+    html: renderTransactionalEmailLayout({
+      eyebrow: "Encuentros Iquiti",
+      title: copy.title,
+      innerHtml,
+      ctaHtml: primaryCta(url, "Ver mi propuesta"),
+      footerRightLabel: copy.footer,
+    }),
+  };
+}
+
+export function newEventProposalAdminEmail(
+  adminName: string,
+  proposerName: string,
+  eventTitle: string,
+  kindLabel: string,
+  branchName: string,
+  firstSlotLabel: string | null,
+  url: string,
+): MailTemplate {
+  const firstName = firstNameOf(adminName);
+  const innerHtml = [
+    bodyParagraph(`Hola, ${escapeHtml(firstName)}. ${escapeHtml(proposerName)} envió una nueva solicitud de encuentro.`),
+    bodyParagraph(
+      `Evento: <strong style="color:#000000; font-weight:600;">${escapeHtml(eventTitle)}</strong> (${escapeHtml(kindLabel)} · ${escapeHtml(branchName)}).`,
+    ),
+    firstSlotLabel ? bodyParagraph(`Primera fecha propuesta: ${escapeHtml(firstSlotLabel)}.`) : "",
+    bodyParagraph("Revísala en el panel de administración para aprobarla, pedir ajustes o responder.", true),
+  ].join("");
+
+  return {
+    subject: `Nueva solicitud de encuentro — ${eventTitle}`,
+    text: [
+      `Hola, ${firstName}. ${proposerName} envió una nueva solicitud de encuentro.`,
+      "",
+      `Evento: ${eventTitle} (${kindLabel} · ${branchName})`,
+      ...(firstSlotLabel ? [`Primera fecha propuesta: ${firstSlotLabel}`] : []),
+      "",
+      "Revísala aquí:",
+      url,
+      "",
+      "iquiti.mx",
+    ].join("\n"),
+    html: renderTransactionalEmailLayout({
+      eyebrow: "Encuentros Iquiti · Admin",
+      title: "Nueva solicitud de encuentro",
+      innerHtml,
+      ctaHtml: primaryCta(url, "Revisar propuesta"),
+      footerRightLabel: "Solicitud de encuentro",
     }),
   };
 }
@@ -322,7 +436,7 @@ const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
     eyebrow: "Iquiti · Administración",
     title: "Bienvenido, administrador",
     greeting: (safeFirstName) =>
-      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">administrador</strong> en Iquiti Academia.`,
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">administrador</strong> en Iquiti Comunidad.`,
     nextStep: "Inicia sesión para gestionar usuarios, partners y la operación de la organización.",
     subject: "Tu cuenta de administrador en Iquiti está lista",
     footerLabel: "Administración",
@@ -332,7 +446,7 @@ const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
     eyebrow: "Iquiti · Mentoría",
     title: "Bienvenido, mentor",
     greeting: (safeFirstName) =>
-      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">mentor</strong> en Iquiti Academia.`,
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">mentor</strong> en Iquiti Comunidad.`,
     nextStep: "Inicia sesión para acompañar cohortes, revisar entregas y dar seguimiento a estudiantes.",
     subject: "Tu cuenta de mentor en Iquiti está lista",
     footerLabel: "Mentoría",
@@ -342,7 +456,7 @@ const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
     eyebrow: "Iquiti · Currículo",
     title: "Bienvenido, editor curricular",
     greeting: (safeFirstName) =>
-      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">edición curricular</strong> en Iquiti Academia.`,
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">edición curricular</strong> en Iquiti Comunidad.`,
     nextStep: "Inicia sesión para auditar, editar y publicar el contenido del programa.",
     subject: "Tu cuenta de edición curricular en Iquiti está lista",
     footerLabel: "Currículo",
@@ -360,12 +474,12 @@ const welcomeRoleCopy: Record<WelcomeRole, WelcomeRoleCopy> = {
     ctaLabel: "Ir a integraciones",
   },
   student: {
-    eyebrow: "Iquiti Academia",
+    eyebrow: "Iquiti Comunidad",
     title: "Bienvenido a Iquiti",
     greeting: (safeFirstName) =>
-      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">estudiante</strong> en Iquiti Academia.`,
+      `Hola ${safeFirstName}, se creó tu cuenta de <strong style="color:#000000; font-weight:600;">estudiante</strong> en Iquiti Comunidad.`,
     nextStep: "Inicia sesión con estos datos y cambia tu contraseña cuando quieras.",
-    subject: "Tu cuenta en Iquiti Academia está lista",
+    subject: "Tu cuenta en Iquiti Comunidad está lista",
     footerLabel: "Bienvenida",
     ctaLabel: "Iniciar sesión",
   },

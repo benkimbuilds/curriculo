@@ -2,7 +2,7 @@ import { db, type Database } from "@/db";
 import { mailOutbox } from "@/db/schema";
 
 export type MailMessage = {
-  kind: "email_verification" | "password_reset" | "account_notification" | "cohort_invitation";
+  kind: "email_verification" | "password_reset" | "account_notification" | "cohort_invitation" | "event_proposal";
   to: string;
   subject: string;
   text: string;

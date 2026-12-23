@@ -102,6 +102,14 @@ export const mailStatusEnum = pgEnum("mail_status", [
   "sent",
   "failed",
 ]);
+export const eventProposalKindEnum = pgEnum("event_proposal_kind", ["puntada", "trama", "telar"]);
+export const eventProposalStatusEnum = pgEnum("event_proposal_status", [
+  "submitted",
+  "changes_requested",
+  "approved",
+  "rejected",
+  "cancelled",
+]);
 export const skillDiagnosticPhaseEnum = pgEnum("skill_diagnostic_phase", ["baseline", "final"]);
 export const skillDiagnosticStatusEnum = pgEnum("skill_diagnostic_status", [
   "in_progress",
@@ -1019,6 +1027,86 @@ export const attendanceCheckIns = pgTable(
   ],
 );
 
+export const eventProposals = pgTable(
+  "event_proposals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    proposerUserId: uuid("proposer_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: eventProposalKindEnum("kind").notNull(),
+    status: eventProposalStatusEnum("status").default("submitted").notNull(),
+    title: varchar("title", { length: 140 }).notNull(),
+    summary: text("summary").notNull(),
+    format: varchar("format", { length: 40 }).notNull(),
+    expectedAttendees: integer("expected_attendees").notNull(),
+    details: jsonb("details").$type<Record<string, string>>().default({}).notNull(),
+    needs: jsonb("needs").$type<string[]>().default([]).notNull(),
+    rulesAcceptedAt: timestamp("rules_accepted_at", { withTimezone: true }).notNull(),
+    decidedByUserId: uuid("decided_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).defaultNow().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index("event_proposals_org_status_idx").on(table.organizationId, table.status, table.lastActivityAt),
+    index("event_proposals_proposer_idx").on(table.proposerUserId, table.createdAt),
+    check("event_proposals_attendees_positive", sql`${table.expectedAttendees} > 0`),
+  ],
+);
+
+export const eventProposalDates = pgTable(
+  "event_proposal_dates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    proposalId: uuid("proposal_id")
+      .notNull()
+      .references(() => eventProposals.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    selected: boolean("selected").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("event_proposal_dates_proposal_idx").on(table.proposalId, table.position),
+    index("event_proposal_dates_starts_idx").on(table.startsAt),
+    uniqueIndex("event_proposal_dates_one_selected")
+      .on(table.proposalId)
+      .where(sql`${table.selected} = true`),
+    check("event_proposal_dates_range_valid", sql`${table.endsAt} > ${table.startsAt}`),
+  ],
+);
+
+export const eventProposalMessages = pgTable(
+  "event_proposal_messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    proposalId: uuid("proposal_id")
+      .notNull()
+      .references(() => eventProposals.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => user.id, { onDelete: "set null" }),
+    fromStaff: boolean("from_staff").default(false).notNull(),
+    kind: varchar("kind", { length: 20 }).default("message").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("event_proposal_messages_proposal_idx").on(table.proposalId, table.createdAt),
+    check("event_proposal_messages_kind", sql`${table.kind} in ('message', 'status')`),
+    check(
+      "event_proposal_messages_body_length",
+      sql`char_length(btrim(${table.body})) >= 1 and char_length(${table.body}) <= 2000`,
+    ),
+  ],
+);
+
 export const schema = {
   user,
   session,
@@ -1066,6 +1154,9 @@ export const schema = {
   branches,
   dailyAttendanceQr,
   attendanceCheckIns,
+  eventProposals,
+  eventProposalDates,
+  eventProposalMessages,
 };
 
 export type User = typeof user.$inferSelect;

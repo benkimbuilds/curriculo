@@ -32,7 +32,7 @@ const studentLinks: SidebarLink[] = [
   { href: "/dashboard", label: "Inicio", icon: "home" },
   { href: "/programa", label: "Mi programa", icon: "book" },
   { href: "/mis-proyectos", label: "Mis proyectos", icon: "folder" },
-  { href: "/galeria", label: "Comunidad", icon: "grid" },
+  { href: "/galeria/encuentros", label: "Comunidad", icon: "grid" },
   { href: "/asistencia", label: "Asistencia", icon: "qr" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];
@@ -47,6 +47,7 @@ const adminLinks: SidebarLink[] = [
   { href: "/admin", label: "Resumen", icon: "summary" },
   { href: "/admin/usuarios", label: "Usuarios", icon: "users" },
   { href: "/admin/asistencia", label: "Asistencia", icon: "qr" },
+  { href: "/admin/encuentros", label: "Encuentros", icon: "calendar" },
   { href: "/admin/partners", label: "Partners", icon: "partner" },
   { href: "/staff", label: "Cohortes", icon: "people" },
   { href: "/staff/mentoria", label: "Mentoría", icon: "message" },
@@ -64,13 +65,14 @@ const learningLinks: SidebarLink[] = [
   { href: "/dashboard", label: "Mi inicio", icon: "home" },
   { href: "/programa", label: "Mi programa", icon: "book" },
   { href: "/mis-proyectos", label: "Mis proyectos", icon: "folder" },
-  { href: "/galeria", label: "Comunidad", icon: "grid" },
+  { href: "/galeria/encuentros", label: "Comunidad", icon: "grid" },
   { href: "/perfil", label: "Mi perfil", icon: "user" },
 ];
 
 const navigationPermissions: Partial<Record<SidebarLink["href"], Permission>> = {
   "/admin": "role:manage",
   "/admin/asistencia": "role:manage",
+  "/admin/encuentros": "event:manage",
   "/admin/curriculo": "curriculum:audit",
   "/admin/usuarios": "role:manage",
   "/admin/partners": "partner:review",

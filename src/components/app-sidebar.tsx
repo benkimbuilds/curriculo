@@ -26,6 +26,9 @@ function isLinkActive(href: string, pathname: string): boolean {
     if (pathname === "/partner/docs" || pathname.startsWith("/partner/docs/")) return false;
     return pathname === "/partner" || pathname.startsWith("/partner/");
   }
+  if (href === "/galeria/encuentros") {
+    return pathname === "/galeria" || pathname.startsWith("/galeria/");
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -65,8 +68,8 @@ export function AppSidebar({
   return (
     <aside className={`sidebar${collapsed ? " is-collapsed" : ""}`}>
       <div className="sidebar__top">
-        <Logo />
-        <Link aria-label="Academia Iquiti, inicio" className="sidebar__favicon-link" href="/">
+        <Logo label="Comunidad" />
+        <Link aria-label="Iquiti Comunidad, inicio" className="sidebar__favicon-link" href="/">
           <Image alt="" height={26} priority src="/icon.svg" width={26} />
         </Link>
         <button
