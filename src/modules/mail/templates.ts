@@ -285,6 +285,78 @@ export function cohortInvitationEmail(cohortName: string, signupUrl: string): Ma
   };
 }
 
+export type EventProposalEmailUpdate =
+  | { type: "approved"; slotLabel: string }
+  | { type: "changes_requested" }
+  | { type: "rejected" }
+  | { type: "message" };
+
+const eventProposalEmailCopy: Record<EventProposalEmailUpdate["type"], { title: string; lead: string; footer: string }> = {
+  approved: {
+    title: "¡Tu encuentro fue aprobado!",
+    lead: "El equipo de Iquiti aprobó tu propuesta. Ya puedes empezar a difundirla.",
+    footer: "Encuentro aprobado",
+  },
+  changes_requested: {
+    title: "Tu propuesta necesita ajustes",
+    lead: "El equipo de Iquiti revisó tu propuesta y te pide algunos cambios antes de aprobarla.",
+    footer: "Ajustes solicitados",
+  },
+  rejected: {
+    title: "Tu propuesta no fue aprobada",
+    lead: "Esta vez no pudimos aprobar tu propuesta. Revisa el comentario del equipo; puedes volver a proponer cuando quieras.",
+    footer: "Propuesta revisada",
+  },
+  message: {
+    title: "Tienes un mensaje nuevo",
+    lead: "El equipo de Iquiti te escribió sobre tu propuesta de evento.",
+    footer: "Mensaje nuevo",
+  },
+};
+
+export function eventProposalUpdateEmail(
+  name: string,
+  eventTitle: string,
+  update: EventProposalEmailUpdate,
+  note: string | null,
+  url: string,
+): MailTemplate {
+  const copy = eventProposalEmailCopy[update.type];
+  const firstName = firstNameOf(name);
+  const slotLine = update.type === "approved" ? `Fecha confirmada: ${update.slotLabel}.` : null;
+
+  const innerHtml = [
+    bodyParagraph(`Hola, ${escapeHtml(firstName)}. ${escapeHtml(copy.lead)}`),
+    bodyParagraph(`Evento: <strong style="color:#000000; font-weight:600;">${escapeHtml(eventTitle)}</strong>.`),
+    slotLine ? bodyParagraph(escapeHtml(slotLine)) : "",
+    note ? bodyParagraph(`“${escapeHtml(note)}”`) : "",
+    bodyParagraph("Responde y da seguimiento desde la plataforma.", true),
+  ].join("");
+
+  return {
+    subject: `${copy.title} — ${eventTitle}`,
+    text: [
+      `Hola, ${firstName}. ${copy.lead}`,
+      "",
+      `Evento: ${eventTitle}`,
+      ...(slotLine ? [slotLine] : []),
+      ...(note ? ["", note] : []),
+      "",
+      "Da seguimiento aquí:",
+      url,
+      "",
+      "iquiti.mx",
+    ].join("\n"),
+    html: renderTransactionalEmailLayout({
+      eyebrow: "Encuentros Iquiti",
+      title: copy.title,
+      innerHtml,
+      ctaHtml: primaryCta(url, "Ver mi propuesta"),
+      footerRightLabel: copy.footer,
+    }),
+  };
+}
+
 /** Mayor → menor. Si el alta trae varios roles, el correo usa el de más jerarquía. */
 export const WELCOME_ROLE_HIERARCHY = [
   "developer_administrator",

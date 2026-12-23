@@ -120,6 +120,13 @@
       "when": 1797919787780,
       "tag": "0016_clammy_ogun",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798001626575,
+      "tag": "0017_event_proposals",
+      "breakpoints": true
     }
   ]
 }

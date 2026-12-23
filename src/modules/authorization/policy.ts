@@ -18,6 +18,8 @@ export const permissions = [
   "system:diagnose",
   "partner:configure",
   "partner:review",
+  "event:propose",
+  "event:manage",
 ] as const;
 
 export type Permission = (typeof permissions)[number];
@@ -37,6 +39,7 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "peer-feedback:create",
     "gallery:read",
     "cohort:read-own",
+    "event:propose",
   ]),
   instructor: new Set([
     "curriculum:read",
@@ -47,6 +50,7 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "intervention:manage",
     "mentoring:manage",
     "moderation:manage",
+    "event:propose",
   ]),
   administrator: new Set([
     "curriculum:read",
@@ -61,6 +65,8 @@ const rolePermissions: Record<PlatformRole, ReadonlySet<Permission>> = {
     "role:manage",
     "partner:configure",
     "partner:review",
+    "event:propose",
+    "event:manage",
   ]),
   curriculum_editor: new Set([
     "curriculum:read",
