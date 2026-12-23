@@ -26,6 +26,9 @@ function isLinkActive(href: string, pathname: string): boolean {
     if (pathname === "/partner/docs" || pathname.startsWith("/partner/docs/")) return false;
     return pathname === "/partner" || pathname.startsWith("/partner/");
   }
+  if (href === "/galeria/encuentros") {
+    return pathname === "/galeria" || pathname.startsWith("/galeria/");
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
